@@ -15,6 +15,11 @@ Firebase Hosting(https://imkurtkim.com , https://qr.imkurtkim.com)에서 서비�
 4. 하루 기준(KST) 첫 스캔 = 출근, 5분 이내 재스캔 = 무시, 5분 이후 재스캔 = 퇴근(근무분 계산), 이후 = 완료 안내
 5. 출근/퇴근 성공 시 Apps Script 웹앱으로 POST → `전체누적기록` 탭에 실시간 기록
 
+## 로그인 (아이폰 Safari)
+- `public/index.html`은 접속 호스트가 `qr.imkurtkim.com`·`imkurtkim.com`이면 `authDomain`도 같은 호스트로 지정합니다. iOS Safari의 저장소 분리 때문에 파이어베이스 기본 도메인을 그대로 쓰면 `missing initial state` 오류가 납니다.
+- 위 커스텀 도메인의 `/__/auth/handler`가 구글 OAuth 리디렉션 URI로 등록되어 있어야 합니다.
+- 자세한 원인·조치·검증 절차: [`docs/ios-safari-login-fix.md`](docs/ios-safari-login-fix.md)
+
 ## 배포
 ```bash
 firebase deploy --only hosting --project qr-attendance-kurt
