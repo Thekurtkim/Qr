@@ -49,6 +49,9 @@
         /* 대체용 카메라 링크: 눈에 띄지 않게 맨 아래 작고 연하게 */
         #btn-scan-start { width: auto; background: none; color: #9aa0a6; font-size: 12px; font-weight: normal; text-decoration: underline; padding: 6px 4px; margin-top: 2px; }
         #btn-scan-start:disabled { color: #cfd4d8; }
+        /* ── 로그인 화면: 오류·안내 박스 ── */
+        #login-error { margin-top: 16px; background: #fdecea; border: 1px solid #f5c6c0; color: #a4262c; font-size: 13px; line-height: 1.55; padding: 12px 14px; border-radius: 10px; text-align: left; word-break: keep-all; }
+        #login-error.info { background: #fff8e1; border-color: #ffe082; color: #8a6100; }
     </style>
 </head>
 <body>
@@ -61,6 +64,7 @@
             <div id="pending-scan-note" class="hidden" style="font-size:12px; color:#2e7d32; margin-top:14px;">
                 📷 스캔한 QR을 확인했습니다. 로그인하면 출퇴근 처리가 바로 진행됩니다.
             </div>
+            <div id="login-error" class="hidden"></div>
         </div>
 
         <div id="login-state" class="hidden">
@@ -114,13 +118,21 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, collection, addDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         // Firebase 설정 (기존 배포본과 동일)
+        // authDomain을 커스텀 도메인으로 쓰는 이유:
+        // iOS Safari의 ITP는 서드파티 스토리지를 파티션으로 나눠 저장한다. authDomain이
+        // qr-attendance-kurt.firebaseapp.com(다른 사이트)이면 signInWithRedirect가 저장해 둔
+        // 리디렉션 상태(initial state)를 복귀 후 읽지 못해 "missing initial state" 오류가 난다.
+        // 그래서 우리 도메인으로 들어온 경우 authDomain도 같은 호스트로 맞춰 first-party 스토리지를 쓴다.
+        const SAME_ORIGIN_AUTH_HOSTS = ["qr.imkurtkim.com", "imkurtkim.com"];
+        const useSameOriginAuthDomain = SAME_ORIGIN_AUTH_HOSTS.indexOf(location.hostname) !== -1;
+
         const firebaseConfig = {
     apiKey: "AIzaSyDXst-uHL8Tn3hZfroFIPRjL7M5w0c-kTE",
-    authDomain: "qr-attendance-kurt.firebaseapp.com",
+    authDomain: useSameOriginAuthDomain ? location.hostname : "qr-attendance-kurt.firebaseapp.com",
     projectId: "qr-attendance-kurt",
     storageBucket: "qr-attendance-kurt.firebasestorage.app",
     messagingSenderId: "667992329572",
@@ -157,6 +169,7 @@
         const qrUrlText = document.getElementById('qr-url-text');
         const todayLabel = document.getElementById('today-label');
         const pendingScanNote = document.getElementById('pending-scan-note');
+        const loginErrorDiv = document.getElementById('login-error');
 
         const nameCard = document.getElementById('name-card');
         const inputRealName = document.getElementById('input-real-name');
@@ -534,16 +547,64 @@
         }
 
         // ──────────────────────────── 로그인 / 권한 ────────────────────────────
+        function showLoginError(message, kind) {
+            loginErrorDiv.textContent = message;
+            loginErrorDiv.className = (kind === 'info') ? 'info' : '';
+        }
+        function hideLoginError() {
+            loginErrorDiv.className = 'hidden';
+            loginErrorDiv.textContent = '';
+        }
+
+        // 인앱 브라우저(카카오톡·네이버 등)에서는 구글 로그인이 차단된다 → Safari/Chrome으로 열도록 미리 안내
+        (function warnInAppBrowser() {
+            const ua = navigator.userAgent || '';
+            const inApp = /KAKAOTALK|NAVER|DaumApps|Instagram|FBAN|FBAV|Line\/|inapp/i.test(ua);
+            if (inApp) {
+                showLoginError('지금은 앱 안의 브라우저입니다. 구글 로그인이 막히므로 화면의 메뉴에서 「Safari로 열기」를 눌러 주세요.', 'info');
+            }
+        })();
+
+        // 리디렉션 로그인으로 돌아온 직후: 실패 원인을 화면에 글로 보여 주고, 성공 시에는 onAuthStateChanged가 이어받는다.
+        getRedirectResult(auth).then(result => {
+            if (result && result.user) hideLoginError();
+        }).catch(err => {
+            const code = (err && err.code) || '';
+            const msg = (err && err.message) || '';
+            console.warn('리디렉션 로그인 실패:', code, msg);
+            if (/missing initial state|missing-initial-state/i.test(msg)) {
+                showLoginError('로그인 정보를 이어받지 못했습니다(아이폰 Safari 저장소 분리). 아래 「Google 계정으로 로그인」을 한 번 더 눌러 주세요. 반복되면 설정 > Safari > 고급 > "사이트 간 추적 방지"를 끄고 다시 시도해 주세요.');
+            } else if (code === 'auth/internal-error') {
+                showLoginError('로그인을 마무리하지 못했습니다. 「Google 계정으로 로그인」을 한 번 더 눌러 주세요.');
+            } else if (code === 'auth/web-storage-unsupported') {
+                showLoginError('Safari 시크릿(비공개) 모드에서는 구글 로그인이 제한됩니다. 일반 창에서 열어 주세요.');
+            } else if (code === 'auth/unauthorized-domain') {
+                showLoginError('이 주소는 Firebase 로그인 승인 도메인에 없습니다. 관리자에게 알려 주세요.');
+            } else if (code === 'auth/network-request-failed') {
+                showLoginError('네트워크 오류로 로그인을 마치지 못했습니다. 연결을 확인하고 다시 시도해 주세요.');
+            } else if (code === 'auth/account-exists-with-different-credential') {
+                showLoginError('같은 이메일로 다른 방식의 계정이 이미 있습니다. 관리자에게 알려 주세요.');
+            } else {
+                showLoginError('로그인을 마무리하지 못했습니다. 다시 시도해 주세요.' + (msg ? ' (' + msg + ')' : ''));
+            }
+        });
+
         btnLogin.addEventListener('click', () => {
+            hideLoginError();
+            // 팝업 차단을 피하려고 클릭 이벤트 안에서 곱바로(동기적으로) 호출한다.
             signInWithPopup(auth, provider).catch(err => {
                 // 아이폰 사파리·인앱 브라우저는 팝업을 막는 경우가 많다 → 리디렉션 로그인으로 자동 전환
                 const code = err && err.code ? err.code : '';
-                const popupBlocked = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported', 'auth/unauthorized-domain'].indexOf(code) !== -1;
                 console.warn('팝업 로그인 실패:', code, err && err.message);
-                if (popupBlocked) {
-                    signInWithRedirect(auth, provider).catch(e => alert(e.message));
+                if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return; // 사용자가 닫은 경우
+                const needRedirect = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported', 'auth/unauthorized-domain', 'auth/internal-error'].indexOf(code) !== -1;
+                if (needRedirect) {
+                    signInWithRedirect(auth, provider).catch(e => {
+                        console.warn('리디렉션 로그인 실패:', e && e.code, e && e.message);
+                        showLoginError('로그인 페이지로 이동하지 못했습니다. 다시 시도해 주세요.' + (e && e.message ? ' (' + e.message + ')' : ''));
+                    });
                 } else {
-                    alert(err.message);
+                    showLoginError((err && err.message) || '로그인에 실패했습니다.');
                 }
             });
         });
