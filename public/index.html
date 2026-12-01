@@ -26,6 +26,13 @@
         #reader { width: 100%; max-width: 300px; border: none !important; }
         #status-message { font-weight: bold; margin-top: 10px; color: #1565c0; min-height: 22px; line-height: 1.5; }
         #today-label { font-size: 12px; color: #888; margin: 4px 0 0; }
+        /* 실명 등록 카드 */
+        #name-card { background: #eef4ff; border: 1px solid #c7d8fb; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: left; }
+        #name-card p { margin: 0 0 8px; }
+        #input-real-name { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 16px; border: 1px solid #c7d8fb; border-radius: 6px; background: #fff; }
+        #input-real-name:focus { outline: 2px solid #4285F4; border-color: #4285F4; }
+        #btn-save-name { background-color: #1a73e8; color: #fff; }
+        #name-error { font-size: 12px; color: #d32f2f; margin-top: 6px; min-height: 16px; }
     </style>
 </head>
 <body>
@@ -44,6 +51,14 @@
             <img id="profile-img" src="" alt="프로필">
             <h3 id="user-name" style="margin:5px 0;">사용자 이름</h3>
             <div id="user-role" class="badge">권한 확인 중...</div>
+
+            <div id="name-card" class="hidden">
+                <p style="font-weight: bold; color: #1a3f80; font-size: 15px;">✏️ 실명 등록 (최초 1회)</p>
+                <p style="font-size: 13px; color: #555;">근태 기록에 사용할 <b>실제 이름</b>을 입력해 주세요.<br>구글 계정 이름이 닉네임·영문이어도 근태부에는 실명으로 남습니다.</p>
+                <input id="input-real-name" type="text" placeholder="예: 김용제" maxlength="20" autocomplete="name">
+                <button id="btn-save-name">이름(실명) 입력 후 저장</button>
+                <div id="name-error"></div>
+            </div>
 
             <div id="qr-area">
                 <div id="admin-view" class="hidden">
@@ -118,6 +133,11 @@
         const todayLabel = document.getElementById('today-label');
         const pendingScanNote = document.getElementById('pending-scan-note');
 
+        const nameCard = document.getElementById('name-card');
+        const inputRealName = document.getElementById('input-real-name');
+        const btnSaveName = document.getElementById('btn-save-name');
+        const nameError = document.getElementById('name-error');
+
         const btnScanStart = document.getElementById('btn-scan-start');
         const scannerZone = document.getElementById('scanner-zone');
         const infoZone = document.getElementById('info-zone');
@@ -126,6 +146,8 @@
         let html5QrCodeScanner = null;
         let currentUserData = null;      // 로그인한 사용자 정보
         let currentRole = null;          // "admin" | "employee"
+        let currentRealName = "";        // users/{uid}.realName (근태 기록에 쓰는 실명)
+        let deferredScan = null;         // 실명 등록 전에 들어온 스캔(등록 후 자동 처리)
         let processing = false;          // 중복 처리 방지
         let renderedQrDateKey = null;    // 관리자 QR이 만들어진 날짜(KST)
         let midnightTimer = null;
@@ -218,6 +240,14 @@
         }
 
         // ──────────────────────────── 화면 상태 ────────────────────────────
+        // 근태 기록·시트에 넣을 이름: 실명 우선
+        function nameForRecord() {
+            const real = (currentRealName || '').trim();
+            if (real) return real;
+            if (!currentUserData) return '';
+            return currentUserData.displayName || currentUserData.email || '';
+        }
+
         function setStatus(html, color) {
             statusMessage.innerHTML = color ? `<span style="color:${color};">${html}</span>` : html;
         }
@@ -232,6 +262,13 @@
         async function handleAttendanceScan(decodedText) {
             if (!currentUserData) {
                 setStatus("❌ 로그인 후 이용할 수 있습니다.", "#d32f2f");
+                return;
+            }
+            if (!(currentRealName || '').trim()) {
+                deferredScan = decodedText;
+                nameCard.classList.remove('hidden');
+                inputRealName.focus();
+                setStatus("✏️ 실명을 먼저 등록해 주세요. 저장하면 스캔이 자동으로 이어집니다.", "#e65100");
                 return;
             }
             if (processing) return;
@@ -300,7 +337,8 @@
             if (!checkInRecord) {
                 await addDoc(collection(db, "attendance"), {
                     uid: user.uid,
-                    name: user.displayName || "",
+                    name: nameForRecord(),
+                    googleName: user.displayName || "",
                     email: user.email || "",
                     role: currentRole || "employee",
                     type: "출근",
@@ -315,7 +353,7 @@
                     dateKey: todayKey,
                     weekday: nowParts.weekday,
                     uid: user.uid,
-                    name: user.displayName || "",
+                    name: nameForRecord(),
                     role: currentRole || "employee",
                     email: user.email || "",
                     checkInTime: nowParts.time,
@@ -336,7 +374,8 @@
 
                 await addDoc(collection(db, "attendance"), {
                     uid: user.uid,
-                    name: user.displayName || "",
+                    name: nameForRecord(),
+                    googleName: user.displayName || "",
                     email: user.email || "",
                     role: currentRole || "employee",
                     type: "퇴근",
@@ -353,7 +392,7 @@
                     dateKey: todayKey,
                     weekday: nowParts.weekday,
                     uid: user.uid,
-                    name: user.displayName || "",
+                    name: nameForRecord(),
                     role: currentRole || "employee",
                     email: user.email || "",
                     checkInTime: checkInParts.time,
@@ -433,10 +472,13 @@
                 // DB에서 회원 권한 정보 획득
                 const userDocRef = doc(db, "users", user.uid);
                 let role = "employee";
+                let realName = "";
                 try {
                     const userDocSnap = await getDoc(userDocRef);
                     if (userDocSnap.exists()) {
-                        role = userDocSnap.data().role || "employee";
+                        const data = userDocSnap.data();
+                        role = data.role || "employee";
+                        realName = (data.realName || "").trim();
                         await setDoc(userDocRef, { lastLogin: new Date() }, { merge: true });
                     } else {
                         await setDoc(userDocRef, {
@@ -451,6 +493,7 @@
                     console.warn('권한 조회 실패', e);
                 }
                 currentRole = role;
+                currentRealName = realName;
 
                 // 권한에 따른 화면 제어
                 if (role === "admin") {
@@ -465,6 +508,9 @@
                     adminView.classList.add('hidden');
                     employeeView.classList.remove('hidden');
                 }
+
+                // 최초 로그인: 실명 미등록이면 등록 카드를 보여 주고 스캔을 막는다
+                applyRealNameState();
 
                 // 폰 기본 카메라로 찍고 들어온 경우(?scan=...) → 로그인 완료 즉시 자동 처리
                 let pendingScan = takeScanFromUrl();
@@ -483,6 +529,10 @@
             } else {
                 currentUserData = null;
                 currentRole = null;
+                currentRealName = "";
+                deferredScan = null;
+                nameCard.classList.add('hidden');
+                nameError.textContent = "";
                 if (midnightTimer) { clearInterval(midnightTimer); midnightTimer = null; }
                 logoutStateDiv.classList.remove('hidden');
                 loginStateDiv.classList.add('hidden');
@@ -498,6 +548,62 @@
                 } catch (e) { /* 무시 */ }
             }
         });
+
+        // ──────────────────────────── 실명 등록 ────────────────────────────
+        function applyRealNameState() {
+            const hasName = !!(currentRealName || '').trim();
+            if (hasName) {
+                nameCard.classList.add('hidden');
+                btnScanStart.disabled = false;
+            } else {
+                nameCard.classList.remove('hidden');
+                btnScanStart.disabled = true;
+                setStatus("✏️ 실명을 먼저 등록해 주세요.", "#e65100");
+            }
+            if (currentUserData) {
+                userName.textContent = hasName
+                    ? `${currentRealName} (${currentUserData.displayName || currentUserData.email || ''})`
+                    : (currentUserData.displayName || currentUserData.email || "사용자");
+            }
+        }
+
+        btnSaveName.addEventListener('click', saveRealName);
+        inputRealName.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveRealName(); });
+
+        async function saveRealName() {
+            if (!currentUserData) return;
+            const value = inputRealName.value.trim().replace(/\s+/g, ' ');
+            if (value.length < 2) {
+                nameError.textContent = "이름을 2자 이상 입력해 주세요.";
+                return;
+            }
+            if (value.length > 20) {
+                nameError.textContent = "20자 이내로 입력해 주세요.";
+                return;
+            }
+            btnSaveName.disabled = true;
+            nameError.textContent = "";
+            try {
+                await setDoc(doc(db, "users", currentUserData.uid), {
+                    realName: value,
+                    realNameUpdatedAt: new Date()
+                }, { merge: true });
+                currentRealName = value;
+                applyRealNameState();
+                setStatus("✅ 실명이 등록되었습니다. 이제 출퇴근 스캔이 가능합니다.", "#2e7d32");
+
+                if (deferredScan) {
+                    const scan = deferredScan;
+                    deferredScan = null;
+                    await handleAttendanceScan(scan);
+                }
+            } catch (e) {
+                console.error(e);
+                nameError.textContent = "저장 실패: " + (e.message || e);
+            } finally {
+                btnSaveName.disabled = false;
+            }
+        }
 
         // ──────────────────────────── 앱 내 스캐너 ────────────────────────────
         btnScanStart.addEventListener('click', () => {
