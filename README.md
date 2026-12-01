@@ -25,3 +25,7 @@ firebase deploy --only hosting --project qr-attendance-kurt
   - 배포 ID: `AKfycbwbX0P22_d0orZlvAiNqzOOw7ONv89KmD2lAhxFiqQLZgKF3ytiRR6gf1RpN-4ETgFXKg`
   - 실행: kimyongje@gmail.com, 액세스: 모든 사용자
   - 코드 수정 후에는 `배포 > 배포 관리 > 수정 > 버전: 새 버전` 으로 재배포해야 반영됩니다.
+
+## GitHub Actions 자동 배포 파일
+GitHub App 권한(workflows) 제한으로 `.github/workflows/` 경로에는 push할 수 없어, 워크플로 파일을 `docs/firebase-hosting-merge.yml` 로 보관했습니다.
+자동 배포를 켜려면 이 파일을 `.github/workflows/firebase-hosting-merge.yml` 로 옮겨 커밋하고, 저장소 Settings > Secrets에 `FIREBASE_SERVICE_ACCOUNT`(Firebase 서비스 계정 키 JSON)를 추가하면 됩니다.
