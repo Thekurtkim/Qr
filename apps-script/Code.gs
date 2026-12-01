@@ -74,8 +74,8 @@ function appendCheckIn_(sheet, d) {
   sheet.getRange(row, 5).setValue(String(d.role || ''));
   sheet.getRange(row, 6).setNumberFormat('@').setValue(String(d.checkInTime || ''));
   sheet.getRange(row, 7).setNumberFormat('@').setValue('');
-  sheet.getRange(row, 8).setValue('정상');
-  sheet.getRange(row, 9).setValue('출근');
+  sheet.getRange(row, 8).setValue('정규');
+  sheet.getRange(row, 9).setValue('정상');
   sheet.getRange(row, 10).setValue('');
   sheet.getRange(row, 11).setValue(String(d.email || ''));
 }
@@ -97,8 +97,8 @@ function upsertCheckOut_(sheet, d) {
 
       var rowEmail = String(values[i][10] || '').trim();
       var rowUid = String(values[i][2] || '').trim();
-      var sameParson = (wantEmail && rowEmail && rowEmail === wantEmail) || (wantUid && rowUid && rowUid === wantUid);
-      if (!sameParson) continue;
+      var samePerson = (wantEmail && rowEmail && rowEmail === wantEmail) || (wantUid && rowUid && rowUid === wantUid);
+      if (!samePerson) continue;
 
       var rowNum = i + 2;
       if (!String(values[i][6] || '').trim() && targetRow === -1) { targetRow = rowNum; }
@@ -113,7 +113,7 @@ function upsertCheckOut_(sheet, d) {
   if (targetRow !== -1 || fallbackRow !== -1) {
     var row = (targetRow !== -1) ? targetRow : fallbackRow;
     sheet.getRange(row, 7).setNumberFormat('@').setValue(String(d.checkOutTime || ''));
-    sheet.getRange(row, 9).setValue('퇴근완료');
+    sheet.getRange(row, 9).setValue('정상');
     sheet.getRange(row, 10).setValue(workMinutes);
     return;
   }
@@ -127,8 +127,8 @@ function upsertCheckOut_(sheet, d) {
   sheet.getRange(newRow, 5).setValue(String(d.role || ''));
   sheet.getRange(newRow, 6).setNumberFormat('@').setValue(String(d.checkInTime || ''));
   sheet.getRange(newRow, 7).setNumberFormat('@').setValue(String(d.checkOutTime || ''));
-  sheet.getRange(newRow, 8).setValue('정상');
-  sheet.getRange(newRow, 9).setValue('퇴근완료');
+  sheet.getRange(newRow, 8).setValue('정규');
+  sheet.getRange(newRow, 9).setValue('정상');
   sheet.getRange(newRow, 10).setValue(workMinutes);
   sheet.getRange(newRow, 11).setValue(String(d.email || ''));
 }

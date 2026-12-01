@@ -18,3 +18,10 @@ Firebase Hosting(https://imkurtkim.com , https://qr.imkurtkim.com)에서 서비�
 ```bash
 firebase deploy --only hosting --project qr-attendance-kurt
 ```
+
+## 배포된 리소스
+- Apps Script 프로젝트: `QR Attendance Webhook (kurt)` (스프레드시트에 컨테이너 바인딩, 소유 kimyongje@gmail.com)
+- 웹 앱 URL: https://script.google.com/macros/s/AKfycbwbX0P22_d0orZlvAiNqzOOw7ONv89KmD2lAhxFiqQLZgKF3ytiRR6gf1RpN-4ETgFXKg/exec
+  - 배포 ID: `AKfycbwbX0P22_d0orZlvAiNqzOOw7ONv89KmD2lAhxFiqQLZgKF3ytiRR6gf1RpN-4ETgFXKg`
+  - 실행: kimyongje@gmail.com, 액세스: 모든 사용자
+  - 코드 수정 후에는 `배포 > 배포 관리 > 수정 > 버전: 새 버전` 으로 재배포해야 반영됩니다.
