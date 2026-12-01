@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR 근태관리 시스템</title>
+    <link rel="icon" href="data:,">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #fafafa; }
+        .container { text-align: center; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 100%; max-width: 400px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; font-size: 16px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; margin-top: 10px; }
+        button:disabled { opacity: 0.6; cursor: default; }
+        #btn-login { background-color: #4285F4; color: white; }
+        #btn-logout { background-color: #f44336; color: white; }
+        .hidden { display: none !important; }
+        #profile-img { border-radius: 50%; width: 70px; height: 70px; margin-bottom: 10px; border: 2px solid #4285F4; object-fit: cover; }
+        .badge { display: inline-block; padding: 4px 10px; font-size: 12px; border-radius: 20px; font-weight: bold; color: white; margin-bottom: 15px; }
+        .admin-badge { background-color: #e65100; }
+        .employee-badge { background-color: #1b5e20; }
+        #qr-area { background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #qr-code img, #qr-code canvas { border: 4px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 100%; height: auto; }
+        #qr-url-text { font-size: 10px; color: #999; word-break: break-all; margin-top: 10px; line-height: 1.4; }
+        /* 카메라 화면 레이아웃 스타일 */
+        #reader { width: 100%; max-width: 300px; border: none !important; }
+        #status-message { font-weight: bold; margin-top: 10px; color: #1565c0; min-height: 22px; line-height: 1.5; }
+        #today-label { font-size: 12px; color: #888; margin: 4px 0 0; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="logout-state">
+            <h2>QR 근태관리 시스템</h2>
+            <p style="color:#666; font-size:14px; margin-bottom:30px;">구글 계정으로 로그인을 진행해 주세요.</p>
+            <button id="btn-login">Google 계정으로 로그인</button>
+            <div id="pending-scan-note" class="hidden" style="font-size:12px; color:#2e7d32; margin-top:14px;">
+                📷 스캔한 QR을 확인했습니다. 로그인하면 출퇴근 처리가 바로 진행됩니다.
+            </div>
+        </div>
+
+        <div id="login-state" class="hidden">
+            <img id="profile-img" src="" alt="프로필">
+            <h3 id="user-name" style="margin:5px 0;">사용자 이름</h3>
+            <div id="user-role" class="badge">권한 확인 중...</div>
+
+            <div id="qr-area">
+                <div id="admin-view" class="hidden">
+                    <p style="font-weight: bold; color: #333; margin-top: 0;">출근 등록용 QR 코드</p>
+                    <div id="qr-code"></div>
+                    <p id="today-label"></p>
+                    <p style="font-size: 12px; color: #888; margin-top: 10px;">직원들이 폰 카메라나 앱 스캐너로 찍을 수 있도록 거치해 주세요.</p>
+                    <p id="qr-url-text"></p>
+                </div>
+
+                <div id="employee-view" class="hidden">
+                    <div id="scanner-zone" class="hidden">
+                        <div id="reader"></div>
+                    </div>
+                    <div id="info-zone">
+                        <p style="font-weight: bold; color: #333;">📱 출퇴근 인증 대기</p>
+                        <p style="font-size: 14px; color: #666; margin-bottom: 20px;">회사에 붙은 QR 코드를 폰 기본 카메라로 찍거나, 아래 스캔 버튼을 눌러 주세요.</p>
+                    </div>
+                    <button id="btn-scan-start" style="background-color: #2e7d32; color: white;">스캔 시작 (카메라 켜기)</button>
+                </div>
+
+                <div id="status-message"></div>
+            </div>
+
+            <button id="btn-logout">로그아웃</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, addDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Firebase 설정 (기존 배포본과 동일)
+        const firebaseConfig = {
+    apiKey: "AIzaSyDXst-uHL8Tn3hZfroFIPRjL7M5w0c-kTE",
+    authDomain: "qr-attendance-kurt.firebaseapp.com",
+    projectId: "qr-attendance-kurt",
+    storageBucket: "qr-attendance-kurt.firebasestorage.app",
+    messagingSenderId: "667992329572",
+    appId: "1:667992329572:web:2733628f9e1c6c0056fe71",
+    measurementId: "G-N0DL0VPPK2"
+        };
+
+        // Google Apps Script 웹앱 URL (배포 후 이 값을 교체)
+        // 예: "https://script.google.com/macros/s/AKfycb..../exec"
+        const APPS_SCRIPT_URL = "APPS_SCRIPT_URL_PLACEHOLDER";
+
+        const QR_BASE_URL = "https://qr.imkurtkim.com/";
+        const KST_OFFSET_MS = 9 * 60 * 60 * 1000;     // KST = UTC+9 (서머타임 없음)
+        const DUPLICATE_WINDOW_MS = 5 * 60 * 1000;    // 5분 이내 중복 스캔 무시
+        const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+        const PENDING_SCAN_KEY = "qrAttendancePendingScan";
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+
+        // UI 요소 연결
+        const logoutStateDiv = document.getElementById('logout-state');
+        const loginStateDiv = document.getElementById('login-state');
+        const adminView = document.getElementById('admin-view');
+        const employeeView = document.getElementById('employee-view');
+        const btnLogin = document.getElementById('btn-login');
+        const btnLogout = document.getElementById('btn-logout');
+        const profileImg = document.getElementById('profile-img');
+        const userName = document.getElementById('user-name');
+        const userRoleBadge = document.getElementById('user-role');
+        const qrCodeContainer = document.getElementById('qr-code');
+        const qrUrlText = document.getElementById('qr-url-text');
+        const todayLabel = document.getElementById('today-label');
+        const pendingScanNote = document.getElementById('pending-scan-note');
+
+        const btnScanStart = document.getElementById('btn-scan-start');
+        const scannerZone = document.getElementById('scanner-zone');
+        const infoZone = document.getElementById('info-zone');
+        const statusMessage = document.getElementById('status-message');
+
+        let html5QrCodeScanner = null;
+        let currentUserData = null;      // 로그인한 사용자 정보
+        let currentRole = null;          // "admin" | "employee"
+        let processing = false;          // 중복 처리 방지
+        let renderedQrDateKey = null;    // 관리자 QR이 만들어진 날짜(KST)
+        let midnightTimer = null;
+
+        // ──────────────────────────── 날짜/시간 유틸 (KST 기준) ────────────────────────────
+        // UTC 기준 toISOString()을 쓰면 오전 9시 이전에 날짜가 하루 어긋나므로 KST로 변환해서 계산한다.
+        function getKstParts(date = new Date()) {
+            const shifted = new Date(date.getTime() + KST_OFFSET_MS);
+            const yyyy = shifted.getUTCFullYear();
+            const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+            const dd = String(shifted.getUTCDate()).padStart(2, '0');
+            const hh = String(shifted.getUTCHours()).padStart(2, '0');
+            const mi = String(shifted.getUTCMinutes()).padStart(2, '0');
+            const ss = String(shifted.getUTCSeconds()).padStart(2, '0');
+            return {
+                dateKey: `${yyyy}-${mm}-${dd}`,
+                time: `${hh}:${mi}:${ss}`,
+                weekday: WEEKDAYS[shifted.getUTCDay()]
+            };
+        }
+
+        function getKstDateKey(date = new Date()) {
+            return getKstParts(date).dateKey;
+        }
+
+        function toDate(value) {
+            if (!value) return null;
+            if (typeof value.toDate === 'function') return value.toDate();   // Firestore Timestamp
+            if (value instanceof Date) return value;
+            if (typeof value === 'number') return new Date(value);
+            const parsed = new Date(value);
+            return isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        // 기록에서 "그 기록의 시각"을 꺼낸다.
+        function recordTime(record) {
+            return toDate(record.checkOutAt) || toDate(record.checkInAt) || toDate(record.timestamp) || null;
+        }
+
+        function recordDateKey(record) {
+            if (record.dateKey) return record.dateKey;
+            const time = recordTime(record);
+            return time ? getKstDateKey(time) : null;
+        }
+
+        // ──────────────────────────── QR 페이로드 해석 ────────────────────────────
+        // 신형: https://qr.imkurtkim.com/?scan=ATTENDANCE_VALID:<projectId>:<YYYY-MM-DD>
+        // 구형: ATTENDANCE_VALID:<projectId>:<YYYY-MM-DD>  (텍스트 그대로)
+        function parseScanPayload(rawText) {
+            let text = String(rawText || '').trim();
+            if (!text) return null;
+
+            // URL 형태면 scan 파라미터를 꺼낸다. (인코딩된 경우까지 고려)
+            if (/^https?:\/\//i.test(text)) {
+                try {
+                    const url = new URL(text);
+                    let scan = url.searchParams.get('scan');
+                    if (scan && /ATTENDANCE_VALID%3A/i.test(scan)) {
+                        try { scan = decodeURIComponent(scan); } catch (e) { /* 그대로 사용 */ }
+                    }
+                    if (scan) text = scan.trim();
+                } catch (e) { /* URL 파싱 실패 시 원문에서 정규식으로 추출 */ }
+            }
+
+            const match = text.match(/ATTENDANCE_VALID:[A-Za-z0-9._-]+:\d{4}-\d{2}-\d{2}/);
+            return match ? match[0] : null;
+        }
+
+        // 관리자 화면의 QR 문구 생성 (KST 오늘 날짜)
+        function buildQrText(dateKey = getKstDateKey()) {
+            return `${QR_BASE_URL}?scan=ATTENDANCE_VALID:${firebaseConfig.projectId}:${dateKey}`;
+        }
+
+        // ──────────────────────────── Google Sheets 전송 ────────────────────────────
+        function sendToSheet(payload) {
+            if (!APPS_SCRIPT_URL || !/^https:\/\/script\.google\.com\//.test(APPS_SCRIPT_URL)) {
+                console.warn('[Sheets] APPS_SCRIPT_URL이 아직 설정되지 않아 시트 전송을 건너뜁니다.');
+                return;
+            }
+            try {
+                fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                }).catch(err => console.warn('[Sheets] 전송 실패', err));
+            } catch (err) {
+                console.warn('[Sheets] 전송 예외', err);
+            }
+        }
+
+        // ──────────────────────────── 화면 상태 ────────────────────────────
+        function setStatus(html, color) {
+            statusMessage.innerHTML = color ? `<span style="color:${color};">${html}</span>` : html;
+        }
+
+        function setBusy(busy) {
+            processing = busy;
+            btnScanStart.disabled = busy;
+        }
+
+        // ──────────────────────────── 핵심: 출퇴근 검증/처리 ────────────────────────────
+        // 관리자 QR(카메라 스캔), URL 파라미터 자동 감지, 앱 내 스캐너가 모두 이 함수를 호출한다.
+        async function handleAttendanceScan(decodedText) {
+            if (!currentUserData) {
+                setStatus("❌ 로그인 후 이용할 수 있습니다.", "#d32f2f");
+                return;
+            }
+            if (processing) return;
+
+            const payload = parseScanPayload(decodedText);
+            if (!payload) {
+                setStatus("❌ 잘못되었거나 유효하지 않은 QR 코드입니다.", "#d32f2f");
+                return;
+            }
+
+            const parts = payload.split(':');
+            const [, qrProjectId, qrDateKey] = parts;
+
+            if (qrProjectId !== firebaseConfig.projectId) {
+                setStatus("❌ 다른 사업장의 QR 코드입니다.", "#d32f2f");
+                return;
+            }
+
+            const todayKey = getKstDateKey();
+            if (qrDateKey && qrDateKey !== todayKey) {
+                setStatus(`❌ QR 코드가 만료되었습니다. (QR 날짜 ${qrDateKey} / 오늘 ${todayKey})<br>관리자에게 오늘 날짜 QR을 요청하세요.`, "#d32f2f");
+                return;
+            }
+
+            setBusy(true);
+            setStatus("⌛ QR 검증 및 데이터 저장 중...", "#1565c0");
+
+            try {
+                await processAttendance(todayKey);
+            } catch (error) {
+                console.error(error);
+                setStatus(`❌ 처리 실패: ${error.message || error}`, "#d32f2f");
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        async function processAttendance(todayKey) {
+            const user = currentUserData;
+            const now = new Date();
+            const nowParts = getKstParts(now);
+
+            // 복합 인덱스 없이 동작하도록 uid로만 조회한 뒤 오늘 날짜를 클라이언트에서 필터링
+            const snapshot = await getDocs(query(collection(db, "attendance"), where("uid", "==", user.uid)));
+            const records = snapshot.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .filter(r => recordDateKey(r) === todayKey)
+                .sort((a, b) => {
+                    const at = recordTime(a)?.getTime() || 0;
+                    const bt = recordTime(b)?.getTime() || 0;
+                    return at - bt;
+                });
+
+            const checkInRecord = records.find(r => r.type === "출근");
+            const checkOutRecord = records.find(r => r.type === "퇴근");
+            const lastRecord = records.length ? records[records.length - 1] : null;
+            const lastTime = lastRecord ? recordTime(lastRecord) : null;
+
+            // 1) 5분 이내 재스캔 → 중복으로 보고 저장하지 않음
+            if (lastTime && (now.getTime() - lastTime.getTime()) < DUPLICATE_WINDOW_MS) {
+                setStatus("⏱️ 방금 처리되었습니다. (5분 이내 중복 스캔 무시)", "#e65100");
+                return;
+            }
+
+            // 2) 오늘 기록이 없음 → 출근
+            if (!checkInRecord) {
+                await addDoc(collection(db, "attendance"), {
+                    uid: user.uid,
+                    name: user.displayName || "",
+                    email: user.email || "",
+                    role: currentRole || "employee",
+                    type: "출근",
+                    dateKey: todayKey,
+                    checkInAt: now,
+                    timestamp: now,          // 기존 배포본과 호환
+                    source: "qr-scan"
+                });
+
+                sendToSheet({
+                    action: "checkIn",
+                    dateKey: todayKey,
+                    weekday: nowParts.weekday,
+                    uid: user.uid,
+                    name: user.displayName || "",
+                    role: currentRole || "employee",
+                    email: user.email || "",
+                    checkInTime: nowParts.time,
+                    checkOutTime: "",
+                    workMinutes: "",
+                    status: "출근"
+                });
+
+                setStatus(`🎉 출근 인증 완료! (${nowParts.time})`, "#2e7d32");
+                return;
+            }
+
+            // 3) 출근만 있고 퇴근 없음 → 퇴근
+            if (!checkOutRecord) {
+                const checkInTime = recordTime(checkInRecord) || now;
+                const workMinutes = Math.max(0, Math.round((now.getTime() - checkInTime.getTime()) / 60000));
+                const checkInParts = getKstParts(checkInTime);
+
+                await addDoc(collection(db, "attendance"), {
+                    uid: user.uid,
+                    name: user.displayName || "",
+                    email: user.email || "",
+                    role: currentRole || "employee",
+                    type: "퇴근",
+                    dateKey: todayKey,
+                    checkOutAt: now,
+                    checkInAt: checkInTime,   // 짝이 되는 출근 시각
+                    workMinutes: workMinutes,
+                    timestamp: now,
+                    source: "qr-scan"
+                });
+
+                sendToSheet({
+                    action: "checkOut",
+                    dateKey: todayKey,
+                    weekday: nowParts.weekday,
+                    uid: user.uid,
+                    name: user.displayName || "",
+                    role: currentRole || "employee",
+                    email: user.email || "",
+                    checkInTime: checkInParts.time,
+                    checkOutTime: nowParts.time,
+                    workMinutes: workMinutes,
+                    status: "퇴근완료"
+                });
+
+                setStatus(`🎉 퇴근 인증 완료! (출근 ${checkInParts.time} → 퇴근 ${nowParts.time}, 근무 ${workMinutes}분)`, "#2e7d32");
+                return;
+            }
+
+            // 4) 출근·퇴근 모두 완료 → 더 저장하지 않음
+            setStatus("✅ 오늘 출퇴근이 이미 모두 완료되었습니다. 수정이 필요하면 관리자에게 문의하세요.", "#1565c0");
+        }
+
+        // ──────────────────────────── URL의 scan 파라미터 자동 처리 ────────────────────────────
+        function takeScanFromUrl() {
+            try {
+                const url = new URL(window.location.href);
+                const scan = url.searchParams.get('scan');
+                if (!scan) return null;
+                // 처리 후 주소창에서 쿼리 제거 (재로그인/새로고침 시 재처리 방지)
+                url.searchParams.delete('scan');
+                const clean = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
+                window.history.replaceState({}, document.title, clean);
+                return scan;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // ──────────────────────────── 관리자 QR 렌더링 ────────────────────────────
+        function renderAdminQr() {
+            const dateKey = getKstDateKey();
+            const qrText = buildQrText(dateKey);
+            renderedQrDateKey = dateKey;
+
+            qrCodeContainer.innerHTML = "";
+            new QRCode(qrCodeContainer, { text: qrText, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+            qrUrlText.textContent = qrText;
+            todayLabel.textContent = `오늘(${dateKey}) 기준 QR · 자정이 지나면 자동으로 새 QR로 바뀝니다.`;
+
+            tvStartMidnightWatcher();
+        }
+
+        function tvStartMidnightWatcher() {
+            if (midnightTimer) clearInterval(midnightTimer);
+            midnightTimer = setInterval(() => {
+                if (currentRole === 'admin' && getKstDateKey() !== renderedQrDateKey) {
+                    renderAdminQr();
+                }
+            }, 30 * 1000);
+        }
+
+        // ──────────────────────────── 로그인 / 권한 ────────────────────────────
+        btnLogin.addEventListener('click', () => {
+            signInWithPopup(auth, provider).catch(err => alert(err.message));
+        });
+
+        btnLogout.addEventListener('click', () => {
+            if (html5QrCodeScanner) {
+                try { html5QrCodeScanner.clear(); } catch (e) { /* 무시 */ }
+                html5QrCodeScanner = null;
+            }
+            signOut(auth);
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUserData = user;
+                userName.textContent = user.displayName || user.email || "사용자";
+                profileImg.src = user.photoURL || "https://via.placeholder.com/70";
+                logoutStateDiv.classList.add('hidden');
+                loginStateDiv.classList.remove('hidden');
+
+                // DB에서 회원 권한 정보 획득
+                const userDocRef = doc(db, "users", user.uid);
+                let role = "employee";
+                try {
+                    const userDocSnap = await getDoc(userDocRef);
+                    if (userDocSnap.exists()) {
+                        role = userDocSnap.data().role || "employee";
+                        await setDoc(userDocRef, { lastLogin: new Date() }, { merge: true });
+                    } else {
+                        await setDoc(userDocRef, {
+                            uid: user.uid,
+                            name: user.displayName,
+                            email: user.email,
+                            role: "employee",
+                            lastLogin: new Date()
+                        });
+                    }
+                } catch (e) {
+                    console.warn('권한 조회 실패', e);
+                }
+                currentRole = role;
+
+                // 권한에 따른 화면 제어
+                if (role === "admin") {
+                    userRoleBadge.textContent = "⚙️ 최고 관리자";
+                    userRoleBadge.className = "badge admin-badge";
+                    employeeView.classList.add('hidden');
+                    adminView.classList.remove('hidden');
+                    renderAdminQr();
+                } else {
+                    userRoleBadge.textContent = "👤 현장 직원";
+                    userRoleBadge.className = "badge employee-badge";
+                    adminView.classList.add('hidden');
+                    employeeView.classList.remove('hidden');
+                }
+
+                // 폰 기본 카메라로 찍고 들어온 경우(?scan=...) → 로그인 완료 즉시 자동 처리
+                let pendingScan = takeScanFromUrl();
+                if (!pendingScan) {
+                    try { pendingScan = sessionStorage.getItem(PENDING_SCAN_KEY); } catch (e) { /* 무시 */ }
+                }
+                if (pendingScan) {
+                    try { sessionStorage.removeItem(PENDING_SCAN_KEY); } catch (e) { /* 무시 */ }
+                    pendingScanNote.classList.add('hidden');
+                    if (role === "admin") {
+                        setStatus("ℹ️ 관리자 계정입니다. 직원 계정으로 스캔해 주세요.", "#e65100");
+                    } else {
+                        await handleAttendanceScan(pendingScan);
+                    }
+                }
+            } else {
+                currentUserData = null;
+                currentRole = null;
+                if (midnightTimer) { clearInterval(midnightTimer); midnightTimer = null; }
+                logoutStateDiv.classList.remove('hidden');
+                loginStateDiv.classList.add('hidden');
+                statusMessage.textContent = "";
+
+                // 로그인 전에 이미 스캔 URL로 들어와 있으면 안내 문구 표시 (파라미터는 남겨 로그인 후 처리)
+                try {
+                    const scan = new URL(window.location.href).searchParams.get('scan');
+                    if (scan) {
+                        sessionStorage.setItem(PENDING_SCAN_KEY, scan);
+                        pendingScanNote.classList.remove('hidden');
+                    }
+                } catch (e) { /* 무시 */ }
+            }
+        });
+
+        // ──────────────────────────── 앱 내 스캐너 ────────────────────────────
+        btnScanStart.addEventListener('click', () => {
+            if (html5QrCodeScanner) return;
+            infoZone.classList.add('hidden');
+            scannerZone.classList.remove('hidden');
+            btnScanStart.classList.add('hidden');
+            setStatus("📸 QR 코드를 사각형 렌즈 안에 맞추세요.", "#1565c0");
+
+            html5QrCodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 200 });
+
+            // 성공 시에도 관리자 QR·URL QR 모두 handleAttendanceScan 하나로 처리
+            html5QrCodeScanner.render(onScanSuccess, onScanFailure);
+        });
+
+        async function onScanSuccess(decodedText) {
+            // 카메라를 즉시 끄고 화면 원상복구
+            if (html5QrCodeScanner) {
+                try { await html5QrCodeScanner.clear(); } catch (e) { /* 무시 */ }
+                html5QrCodeScanner = null;
+            }
+            scannerZone.classList.add('hidden');
+            infoZone.classList.remove('hidden');
+            btnScanStart.classList.remove('hidden');
+
+            await handleAttendanceScan(decodedText);
+        }
+
+        function onScanFailure(error) {
+            // 지속적으로 인식을 시도하는 중일 때는 로그를 남기지 않고 패스
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# 맘스터치 왕십리점 QR 근태관리 시스템
+
+Firebase Hosting(https://imkurtkim.com , https://qr.imkurtkim.com)에서 서비스되는 QR 출퇴근 근태관리 웹앱입니다.
+
+## 구성
+- `public/index.html` — 프론트엔드 전체 (Firebase Auth 구글 로그인, Firestore `attendance` 저장, QR 생성/스캔, Google Sheets 전송)
+- `apps-script/Code.gs` — Google Sheets(`QR Attendance kurt_sheet` / `전체누적기록`) 수신용 Apps Script 웹앱
+- `firebase.json`, `.firebaserc` — Firebase Hosting 설정 (project: `qr-attendance-kurt`)
+- `.github/workflows/firebase-hosting-merge.yml` — main 브랜치 push 시 Firebase Hosting 자동 배포 (secrets.FIREBASE_SERVICE_ACCOUNT 필요)
+
+## 동작 규칙 (KST 기준)
+1. 관리자 화면의 QR = `https://qr.imkurtkim.com/?scan=ATTENDANCE_VALID:qr-attendance-kurt:YYYY-MM-DD`
+2. 직원은 폰 기본 카메라로 QR을 찍어 들어오거나(`?scan=` 자동 처리), 앱 내 [스캔 시작] 버튼으로 스캔
+3. 하루 기준(KST) 첫 스캔 = 출근, 5분 이내 재스캔 = 무시, 5분 이후 재스캔 = 퇴근(근무분 계산), 이후 = 완료 안내
+4. 출근/퇴근 성공 시 Apps Script 웹앱으로 POST → `전체누적기록` 탭에 실시간 기록
+
+## 배포
+```bash
+firebase deploy --only hosting --project qr-attendance-kurt
+```
