@@ -33,6 +33,22 @@
         #input-real-name:focus { outline: 2px solid #4285F4; border-color: #4285F4; }
         #btn-save-name { background-color: #1a73e8; color: #fff; }
         #name-error { font-size: 12px; color: #d32f2f; margin-top: 6px; min-height: 16px; }
+        /* ── 직원 화면: 오늘 출퇴근 상태 카드 ── */
+        #today-status-card { border: 2px solid #e3e8ef; border-radius: 14px; padding: 18px 14px; text-align: center; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin: 4px 0 14px; }
+        #today-status-card.before { border-color: #ffe0b2; background: #fffbf3; }
+        #today-status-card.in { border-color: #bbdefb; background: #f5fbff; }
+        #today-status-card.done { border-color: #c8e6c9; background: #f4fbf4; }
+        #today-status-card .status-icon { font-size: 38px; line-height: 1.1; }
+        #today-status-card .status-main { font-size: 17px; font-weight: bold; color: #263238; margin-top: 6px; line-height: 1.45; word-break: keep-all; }
+        #today-status-card .status-sub { font-size: 13px; color: #667; margin-top: 6px; line-height: 1.5; word-break: keep-all; }
+        /* ── 직원 화면: 기본 카메라 스캔 안내 ── */
+        #scan-guide { background: #e8f5e9; border: 2px solid #a5d6a7; border-radius: 14px; padding: 16px 14px; margin-bottom: 14px; }
+        #scan-guide .guide-icon { font-size: 36px; line-height: 1.1; display: block; margin-bottom: 4px; }
+        #scan-guide .guide-main { font-size: 18px; font-weight: bold; color: #1b5e20; line-height: 1.5; word-break: keep-all; }
+        #scan-guide .guide-sub { font-size: 12px; color: #4e7a53; margin-top: 8px; line-height: 1.5; word-break: keep-all; }
+        /* 대체용 카메라 링크: 눈에 띄지 않게 맨 아래 작고 연하게 */
+        #btn-scan-start { width: auto; background: none; color: #9aa0a6; font-size: 12px; font-weight: normal; text-decoration: underline; padding: 6px 4px; margin-top: 2px; }
+        #btn-scan-start:disabled { color: #cfd4d8; }
     </style>
 </head>
 <body>
@@ -70,14 +86,23 @@
                 </div>
 
                 <div id="employee-view" class="hidden">
+                    <div id="today-status-card" class="before">
+                        <div id="today-status-icon" class="status-icon">🕒</div>
+                        <div id="today-status-main" class="status-main">오늘 출근 전입니다</div>
+                        <div id="today-status-sub" class="status-sub">매장 QR을 기본 카메라로 찍어주세요</div>
+                    </div>
+
+                    <div id="scan-guide">
+                        <span class="guide-icon">📷</span>
+                        <div class="guide-main">매장 앞 QR 코드를<br>휴대폰 기본 카메라로 찍으면<br>출근·퇴근이 바로 처리됩니다.</div>
+                        <div class="guide-sub">카메라를 켜고 QR에 비추면 화면에 뜨는 안내 링크를 눌러 주세요.</div>
+                    </div>
+
                     <div id="scanner-zone" class="hidden">
                         <div id="reader"></div>
                     </div>
-                    <div id="info-zone">
-                        <p style="font-weight: bold; color: #333;">📱 출퇴근 인증 대기</p>
-                        <p style="font-size: 14px; color: #666; margin-bottom: 20px;">회사에 붙은 QR 코드를 폰 기본 카메라로 찍거나, 아래 스캔 버튼을 눌러 주세요.</p>
-                    </div>
-                    <button id="btn-scan-start" style="background-color: #2e7d32; color: white;">스캔 시작 (카메라 켜기)</button>
+
+                    <button id="btn-scan-start">카메라 직접 열기 (대체용)</button>
                 </div>
 
                 <div id="status-message"></div>
@@ -140,8 +165,11 @@
 
         const btnScanStart = document.getElementById('btn-scan-start');
         const scannerZone = document.getElementById('scanner-zone');
-        const infoZone = document.getElementById('info-zone');
         const statusMessage = document.getElementById('status-message');
+        const todayStatusCard = document.getElementById('today-status-card');
+        const todayStatusIcon = document.getElementById('today-status-icon');
+        const todayStatusMain = document.getElementById('today-status-main');
+        const todayStatusSub = document.getElementById('today-status-sub');
 
         let html5QrCodeScanner = null;
         let currentUserData = null;      // 로그인한 사용자 정보
@@ -252,6 +280,61 @@
             statusMessage.innerHTML = color ? `<span style="color:${color};">${html}</span>` : html;
         }
 
+        // ──────────────────────────── 오늘 내 출퇴근 상태 카드 ────────────────────────────
+        function hhmm(date) {
+            if (!date) return '--:--';
+            return getKstParts(date).time.slice(0, 5);
+        }
+
+        function paintTodayStatus(icon, main, sub, stateClass) {
+            todayStatusIcon.textContent = icon;
+            todayStatusMain.textContent = main;
+            todayStatusSub.textContent = sub || '';
+            todayStatusCard.className = stateClass || '';
+        }
+
+        // Firestore attendance에서 오늘(KST) 본인 기록을 읽어 상태 카드를 갱신한다.
+        async function refreshTodayStatus() {
+            if (!currentUserData) return;
+            const todayKey = getKstDateKey();
+
+            if (!(currentRealName || '').trim()) {
+                paintTodayStatus('✏️', '실명을 먼저 등록해 주세요', '등록을 마치면 오늘 출퇴근 상태가 여기에 표시됩니다.');
+                return;
+            }
+
+            try {
+                const snapshot = await getDocs(query(collection(db, "attendance"), where("uid", "==", currentUserData.uid)));
+                const records = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .filter(r => recordDateKey(r) === todayKey)
+                    .sort((a, b) => (recordTime(a)?.getTime() || 0) - (recordTime(b)?.getTime() || 0));
+
+                const checkInRecord = records.find(r => r.type === "출근");
+                const checkOutRecord = records.find(r => r.type === "퇴근");
+
+                if (!checkInRecord) {
+                    paintTodayStatus('🕒', '오늘 출근 전입니다', '매장 QR을 기본 카메라로 찍어주세요', 'before');
+                    return;
+                }
+
+                const checkInTime = recordTime(checkInRecord);
+                if (!checkOutRecord) {
+                    paintTodayStatus('🟢', `출근 완료 (${hhmm(checkInTime)})`, '퇴근 시 QR을 다시 찍어주세요', 'in');
+                    return;
+                }
+
+                const checkOutTime = recordTime(checkOutRecord);
+                const totalMinutes = (typeof checkOutRecord.workMinutes === 'number')
+                    ? checkOutRecord.workMinutes
+                    : (checkInTime && checkOutTime ? Math.max(0, Math.round((checkOutTime.getTime() - checkInTime.getTime()) / 60000)) : 0);
+                paintTodayStatus('✅', '오늘 근무 완료', `출근 ${hhmm(checkInTime)} · 퇴근 ${hhmm(checkOutTime)} · 총 ${totalMinutes}분`, 'done');
+            } catch (error) {
+                console.warn('오늘 상태 조회 실패', error);
+                paintTodayStatus('⚠️', '오늘 출퇴근 상태를 불러오지 못했습니다', '매장 QR을 기본 카메라로 찍으면 그대로 처리됩니다.');
+            }
+        }
+
         function setBusy(busy) {
             processing = busy;
             btnScanStart.disabled = busy;
@@ -303,6 +386,8 @@
                 setStatus(`❌ 처리 실패: ${error.message || error}`, "#d32f2f");
             } finally {
                 setBusy(false);
+                // 처리 직후 상태 카드를 바로 최신으로 갱신
+                await refreshTodayStatus();
             }
         }
 
@@ -489,7 +574,8 @@
                         const data = userDocSnap.data();
                         role = data.role || "employee";
                         realName = (data.realName || "").trim();
-                        await setDoc(userDocRef, { lastLogin: new Date() }, { merge: true });
+                        // 로그인 시각 기록은 스캔 처리 속도에 영향이 없도록 기다리지 않는다
+                        setDoc(userDocRef, { lastLogin: new Date() }, { merge: true }).catch(() => {});
                     } else {
                         await setDoc(userDocRef, {
                             uid: user.uid,
@@ -521,6 +607,9 @@
 
                 // 최초 로그인: 실명 미등록이면 등록 카드를 보여 주고 스캔을 막는다
                 applyRealNameState();
+
+                // 오늘 내 출퇴근 상태 카드 (직원 화면)
+                if (role !== "admin") refreshTodayStatus();
 
                 // 폰 기본 카메라로 찍고 들어온 경우(?scan=...) → 로그인 완료 즉시 자동 처리
                 let pendingScan = takeScanFromUrl();
@@ -601,6 +690,7 @@
                 currentRealName = value;
                 applyRealNameState();
                 setStatus("✅ 실명이 등록되었습니다. 이제 출퇴근 스캔이 가능합니다.", "#2e7d32");
+                await refreshTodayStatus();
 
                 if (deferredScan) {
                     const scan = deferredScan;
@@ -618,7 +708,6 @@
         // ──────────────────────────── 앱 내 스캐너 ────────────────────────────
         btnScanStart.addEventListener('click', () => {
             if (html5QrCodeScanner) return;
-            infoZone.classList.add('hidden');
             scannerZone.classList.remove('hidden');
             btnScanStart.classList.add('hidden');
             setStatus("📸 QR 코드를 사각형 렌즈 안에 맞추세요.", "#1565c0");
@@ -636,7 +725,6 @@
                 html5QrCodeScanner = null;
             }
             scannerZone.classList.add('hidden');
-            infoZone.classList.remove('hidden');
             btnScanStart.classList.remove('hidden');
 
             await handleAttendanceScan(decodedText);
@@ -645,6 +733,13 @@
         function onScanFailure(error) {
             // 지속적으로 인식을 시도하는 중일 때는 로그를 남기지 않고 패스
         }
+
+        // 폰 기본 카메라로 찍고 돌아온 경우처럼 화면이 다시 보일 때 상태 카드를 새로 읽는다
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && currentUserData && currentRole !== 'admin') {
+                refreshTodayStatus();
+            }
+        });
     </script>
 </body>
 </html>
