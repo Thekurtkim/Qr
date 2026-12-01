@@ -89,7 +89,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getAuth, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, collection, addDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         // Firebase 설정 (기존 배포본과 동일)
@@ -450,7 +450,17 @@
 
         // ──────────────────────────── 로그인 / 권한 ────────────────────────────
         btnLogin.addEventListener('click', () => {
-            signInWithPopup(auth, provider).catch(err => alert(err.message));
+            signInWithPopup(auth, provider).catch(err => {
+                // 아이폰 사파리·인앱 브라우저는 팝업을 막는 경우가 많다 → 리디렉션 로그인으로 자동 전환
+                const code = err && err.code ? err.code : '';
+                const popupBlocked = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported', 'auth/unauthorized-domain'].indexOf(code) !== -1;
+                console.warn('팝업 로그인 실패:', code, err && err.message);
+                if (popupBlocked) {
+                    signInWithRedirect(auth, provider).catch(e => alert(e.message));
+                } else {
+                    alert(err.message);
+                }
+            });
         });
 
         btnLogout.addEventListener('click', () => {
