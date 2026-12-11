@@ -986,9 +986,27 @@ async function loadFromFirestore({ silent } = {}){
       if (d.id > last) last = d.id;
       n++;
     });
+    // 입금 예정(upcoming) 복원 — stores/{code}/meta/upcoming
+    // (일자별 daily 문서에는 없는 정보라 따로 저장·복원하지 않으면 화면에서 사라진다)
+    DATA.upcoming = {};
+    try {
+      const us = await fsMod.getDoc(fsMod.doc(db, "stores", state.store.code, "meta", "upcoming"));
+      if (us.exists()){
+        const u = us.data() || {};
+        const src = (u.upcoming && typeof u.upcoming === "object") ? u.upcoming : {};
+        Object.keys(src).forEach(k => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(src[k]) && src[k].length) DATA.upcoming[k] = src[k];
+        });
+      }
+    } catch (e) {
+      console.warn("입금 예정(upcoming) 불러오기 실패:", e);
+    }
+    // 이미 매출 기록(실측)이 있는 날짜의 예정 내역은 지운다 — 같은 날 중복 표시 방지
+    Object.keys(DATA.upcoming).forEach(k => { if (state.days[k]) delete DATA.upcoming[k]; });
     if (last && (!DATA.verifiedThrough || last > DATA.verifiedThrough)) DATA.verifiedThrough = last;
     renderAll();
-    if (!silent) setMsg(n ? `${n}일치를 불러와 달력에 반영했습니다.` : "저장된 12월 문서가 없습니다. [백업 JSON 불러오기]로 올려 주세요.", n ? "ok" : "");
+    const upDays = Object.keys(DATA.upcoming).length;
+    if (!silent) setMsg(n ? `${n}일치를 불러와 달력에 반영했습니다.` + (upDays ? ` · 입금 예정 ${upDays}일` : "") : "저장된 12월 문서가 없습니다. [백업 JSON 불러오기]로 올려 주세요.", n ? "ok" : "");
   } catch (e) {
     console.error(e);
     renderAll();
@@ -1021,10 +1039,12 @@ async function importJson(file){
   const note = fileCode && fileCode !== state.store.code
     ? `\n파일의 매장 코드(${fileCode})와 현재 매장(${state.store.code})이 다릅니다. 현재 매장에 저장합니다.`
     : "";
-  const ok = confirm(`백업 확인\n\n· ${keys.length}일치 (${keys[0]} ~ ${keys[keys.length-1]})\n· 매출 합계 ${num(sum)}원\n· 저장 위치 stores/${state.store.code}/daily${note}\n\n같은 날짜 문서는 덮어씁니다. 계속할까요?`);
+  const upKeys = Object.keys((obj && obj.upcoming) || {}).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
+  const upNote = upKeys.length ? `\n· 입금 예정 ${upKeys.length}일 (${upKeys.sort()[0]} ~ ${upKeys[upKeys.length-1]})` : "";
+  const ok = confirm(`백업 확인\n\n· ${keys.length}일치 (${keys[0]} ~ ${keys[keys.length-1]})\n· 매출 합계 ${num(sum)}원${upNote}\n· 저장 위치 stores/${state.store.code}/daily · stores/${state.store.code}/meta/upcoming${note}\n\n같은 날짜 문서는 덮어씁니다. 계속할까요?`);
   if (!ok) return;
 
-  setBusy(true); setMsg("저장 중… (일자별 문서)");
+  setBusy(true); setMsg("저장 중… (일자별 문서 + 입금 예정)");
   try {
     const { db, fsMod } = state.fb;
     if (obj.store && obj.store.name && !state.store.name){
@@ -1050,7 +1070,23 @@ async function importJson(file){
       verifiedThrough: DATA.verifiedThrough || keys[keys.length-1],
       updatedAt: new Date().toISOString()
     }, ownerFields()), { merge: true });
-    setMsg(`${keys.length}일치를 저장했습니다 · stores/${state.store.code}/daily/${keys[0]} … ${keys[keys.length-1]}`, "ok");
+    // 입금 예정도 함께 저장 — daily 문서에는 담기지 않는 정보
+    const upSrc = (obj.upcoming && typeof obj.upcoming === "object") ? obj.upcoming : null;
+    let upSaved = 0;
+    if (upSrc){
+      const cleanUp = {};
+      Object.keys(upSrc).forEach(k => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(upSrc[k]) && upSrc[k].length) cleanUp[k] = upSrc[k];
+      });
+      upSaved = Object.keys(cleanUp).length;
+      await fsMod.setDoc(fsMod.doc(db, "stores", state.store.code, "meta", "upcoming"), Object.assign({
+        upcoming: cleanUp,
+        updatedAt: new Date().toISOString()
+      }, ownerFields()), { merge: true });
+      DATA.upcoming = cleanUp;
+      Object.keys(DATA.upcoming).forEach(k => { if (state.days[k]) delete DATA.upcoming[k]; });
+    }
+    setMsg(`${keys.length}일치를 저장했습니다` + (upSaved ? ` · 입금 예정 ${upSaved}일` : "") + ` · stores/${state.store.code}/daily/${keys[0]} … ${keys[keys.length-1]}`, "ok");
     await loadFromFirestore({ silent: true });
     renderAll();
   } catch (e) {

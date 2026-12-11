@@ -10,11 +10,11 @@
     ],
     "headers": [
       {
-        "source": "/index.html",
+        "source": "**",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "no-cache, max-age=0"
+            "value": "no-cache, max-age=0, must-revalidate"
           },
           {
             "key": "X-Content-Type-Options",
@@ -27,15 +27,6 @@
           {
             "key": "Referrer-Policy",
             "value": "no-referrer"
-          }
-        ]
-      },
-      {
-        "source": "**/*.@(js|css)",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "max-age=3600"
           }
         ]
       }
