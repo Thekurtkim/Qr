@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex,nofollow">
+<title>아맞다 매출달력</title>
+<style>
+  :root{
+    --bg:#f3f5f8; --card:#ffffff; --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8;
+    --line:#e6eaf0; --line2:#eef1f5;
+    --sales:#0f172a; --dep:#0b6bcb; --dep-soft:#e8f1fc; --plan:#b45309; --plan-soft:#fdf4e7;
+    --ok:#0f7b53; --hol:#b91c1c;
+    --r:16px; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.05);
+    --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,"Noto Sans KR",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+       -webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
+  button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;background:none;border:0}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 14px 40px}
+
+  /* header */
+  header.top{position:sticky;top:0;z-index:30;background:rgba(243,245,248,.88);backdrop-filter:saturate(160%) blur(10px);
+             border-bottom:1px solid var(--line)}
+  .topin{max-width:1040px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  .brand{display:flex;align-items:baseline;gap:7px;min-width:0}
+  .brand b{font-size:17px;letter-spacing:-.4px;white-space:nowrap}
+  .brand span{font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media(max-width:374px){.brand span{display:none}.brand b{font-size:16px}}
+  .top .sp{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:999px;
+        background:#fff;border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+  .chip .dot{width:6px;height:6px;border-radius:50%;background:var(--ink3)}
+  .chip.live{color:var(--ok);border-color:#cbe8da;background:#f0faf5}
+  .chip.live .dot{background:var(--ok)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:650;
+       padding:8px 12px;border-radius:10px;background:var(--ink);color:#fff;border:1px solid var(--ink);white-space:nowrap}
+  .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+  .btn[disabled]{opacity:.45;cursor:default}
+  .btn.sm{padding:6px 10px;font-size:12px;border-radius:9px}
+
+  /* hero */
+  .hero{padding:18px 2px 6px}
+  .hero h1{margin:0;font-size:19px;letter-spacing:-.5px}
+  .hero p{margin:5px 0 0;font-size:12.5px;color:var(--ink2)}
+  .hero .src{color:var(--ink3);font-size:11.5px;margin-top:3px}
+
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;box-shadow:var(--shadow)}
+  .kpi .lb{font-size:11.5px;color:var(--ink2);font-weight:600;display:flex;align-items:center;gap:5px}
+  .kpi .v{font-size:20px;font-weight:800;letter-spacing:-.8px;margin-top:5px;font-variant-numeric:tabular-nums}
+  .kpi .s{font-size:11px;color:var(--ink3);margin-top:3px;line-height:1.35}
+  .kpi.wide{grid-column:1 / -1}
+  .kpi.dep .v{color:var(--dep)} .kpi.plan .v{color:var(--plan)}
+  @media(min-width:700px){.kpis{grid-template-columns:1fr 1fr 1fr}.kpi.wide{grid-column:auto}.kpi .v{font-size:22px}}
+
+  /* calendar */
+  .calhead{display:flex;align-items:center;gap:8px;margin:20px 2px 8px;flex-wrap:wrap}
+  .calhead h2{font-size:15px;margin:0;letter-spacing:-.3px}
+  .calhead .lg{margin-left:auto;display:flex;gap:8px;font-size:10.5px;color:var(--ink2);white-space:nowrap}
+  .lg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
+  .lg .a i{background:var(--sales)} .lg .b i{background:var(--dep)} .lg .c i{background:#d97706}
+  .cal{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);background:#fafbfc;border-bottom:1px solid var(--line)}
+  .dow div{padding:8px 0;text-align:center;font-size:11px;font-weight:700;color:var(--ink2)}
+  .dow div:first-child{color:var(--hol)} .dow div:last-child{color:var(--dep)}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr)}
+  .cell{position:relative;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);
+        min-height:80px;min-width:0;overflow:hidden;padding:6px 5px 7px;display:flex;flex-direction:column;gap:2px;text-align:left;background:#fff;
+        transition:background .12s}
+  .cell:nth-child(7n){border-right:0}
+  .cell:active{background:#f7f9fc}
+  .cell.empty{background:#fbfcfd}
+  .cell .dn{display:flex;align-items:center;gap:3px;font-size:12px;font-weight:800;letter-spacing:-.3px;padding-right:9px;line-height:1.15}
+  .cell .dn .wd{font-size:9px;font-weight:600;color:var(--ink3)}
+  .cell.sun .dn{color:var(--hol)} .cell.sat .dn{color:var(--dep)}
+  .cell .tag{position:absolute;top:5px;right:4px;font-size:9px;font-weight:700;padding:1px 4px;border-radius:5px;
+             background:var(--plan-soft);color:var(--plan)}
+  .cell .tag i{display:block;width:5px;height:5px;border-radius:50%;background:currentColor}
+  .cell .tag b{display:none;font-weight:700}
+  .cell .tag.today{background:#e8f1fc;color:var(--dep)}
+  .cell .tag.cloud{background:#eef7f2;color:var(--ok)}
+  @media(min-width:700px){
+    .cell .tag{padding:1px 5px}
+    .cell .tag i{display:none}
+    .cell .tag b{display:inline}
+  }
+  .cell .row{display:flex;align-items:baseline;gap:2px;min-width:0;overflow:hidden}
+  .cell .k{display:none;font-size:9px;color:var(--ink3);font-weight:700;flex:0 0 auto;letter-spacing:-.2px}
+  .cell .n{font-size:11.5px;font-weight:750;letter-spacing:-.6px;font-variant-numeric:tabular-nums;
+           white-space:nowrap;overflow:hidden;text-overflow:clip;line-height:1.35}
+  .cell .row.zero .n{font-weight:650}
+  .cell .tx-min{display:inline} .cell .tx-full{display:none}
+  .cell .row.dep .n{color:var(--dep)}
+  .cell .row.plan .n{color:var(--plan)}
+  .cell .row.zero .n{color:var(--ink3);font-weight:600}
+  .cell.verified{background:#fff}
+  .cell.future{background:#fcfdfe}
+  .cell.future .n{color:#94a3b8}
+  .cell.today{box-shadow:inset 0 0 0 2px var(--dep);z-index:1}
+  @media(min-width:700px){
+    .cell{min-height:96px;padding:7px 8px 8px}
+    .cell .dn{font-size:13.5px}
+    .cell .n{font-size:13px}
+    .cell .k{display:inline;font-size:9.5px}
+    .cell .tx-min{display:none} .cell .tx-full{display:inline}
+  }
+
+  /* footnote */
+  .fn{margin:12px 2px 0;font-size:11.5px;color:var(--ink2);background:#fff;border:1px dashed var(--line);
+      border-radius:12px;padding:10px 12px;line-height:1.5}
+
+  /* sync bar */
+  .sync{margin:16px 0 0;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow)}
+  .sync h3{margin:0 0 4px;font-size:13.5px}
+  .sync p{margin:0 0 10px;font-size:12px;color:var(--ink2)}
+  .sync .row{display:flex;gap:8px;flex-wrap:wrap}
+  .sync .msg{font-size:11.5px;margin-top:9px;color:var(--ink2);min-height:0}
+  .sync .msg.err{color:var(--hol)} .sync .msg.ok{color:var(--ok)}
+  .sync code{font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:5px}
+
+  /* sheet / modal */
+  .scrim{position:fixed;inset:0;background:rgba(15,23,42,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:40}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);
+         border-radius:20px 20px 0 0;max-height:90vh;display:flex;flex-direction:column;
+         transform:translateY(102%);transition:transform .24s cubic-bezier(.22,.7,.2,1);
+         box-shadow:0 -8px 40px rgba(15,23,42,.18);pointer-events:none}
+  .sheet.on{transform:translateY(0);pointer-events:auto}
+  @media(min-width:760px){
+    .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.98);opacity:0;
+           width:640px;max-height:86vh;border-radius:18px;transition:transform .2s,opacity .2s}
+    .sheet.on{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+  }
+  .sh-head{padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px;flex:0 0 auto}
+  .sh-head .t{flex:1;min-width:0}
+  .sh-head h3{margin:0;font-size:16px;letter-spacing:-.4px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .sh-head p{margin:3px 0 0;font-size:11.5px;color:var(--ink2)}
+  .sh-close{width:32px;height:32px;border-radius:50%;background:#f1f5f9;color:var(--ink2);font-size:16px;
+            display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .sh-body{overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 26px}
+  .badge{font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:6px;background:#eef7f2;color:var(--ok)}
+  .badge.plan{background:var(--plan-soft);color:var(--plan)}
+  .badge.none{background:#f1f5f9;color:var(--ink2)}
+
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .duo .box{border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+  .duo .box.dep{background:var(--dep-soft);border-color:#d7e6f9}
+  .duo .lb{font-size:11px;color:var(--ink2);font-weight:650}
+  .duo .v{font-size:19px;font-weight:800;letter-spacing:-.6px;margin-top:4px;font-variant-numeric:tabular-nums}
+  .duo .box.dep .v{color:var(--dep)}
+  .duo .s{font-size:10.5px;color:var(--ink3);margin-top:2px}
+  .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+  .mini div{background:#fafbfc;border:1px solid var(--line2);border-radius:10px;padding:7px 8px}
+  .mini .lb{font-size:10px;color:var(--ink3);font-weight:600}
+  .mini .v{font-size:12.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+
+  h4.sec{font-size:12px;margin:18px 0 8px;color:var(--ink);letter-spacing:-.2px;display:flex;align-items:center;gap:6px}
+  h4.sec .cnt{font-size:10.5px;color:var(--ink3);font-weight:600}
+  .note{font-size:11px;color:var(--ink2);background:#fafbfc;border-left:3px solid var(--line);padding:7px 9px;
+        border-radius:0 8px 8px 0;margin:-2px 0 8px;line-height:1.5}
+
+  .tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .tr{display:grid;grid-template-columns:1.25fr .9fr .8fr .95fr;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line2);
+      align-items:start;font-variant-numeric:tabular-nums}
+  .tr:last-child{border-bottom:0}
+  .tr.h{background:#fafbfc;font-size:10px;font-weight:700;color:var(--ink3);padding:6px 10px}
+  .tr .c1{font-size:12px;font-weight:700;letter-spacing:-.2px;min-width:0}
+  .tr .c1 small{display:block;font-size:9.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+  .tr .num{font-size:12px;text-align:right;white-space:nowrap}
+  .tr .num.em{font-weight:800;color:var(--dep)}
+  .tr .pay{font-size:11.5px;text-align:right;white-space:nowrap;font-weight:650}
+  .tr .pay small{display:block;font-size:9.5px;color:var(--ink3);font-weight:600}
+  .tr.tot{background:#f8fafc;font-weight:800}
+  .tr .sub{grid-column:1 / -1;font-size:10.5px;color:var(--ink2);line-height:1.45;margin-top:4px;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tr.open .sub{-webkit-line-clamp:unset;display:block}
+  .tr.pending .num.em{color:var(--plan)}
+
+  .bank .tr{grid-template-columns:1.35fr .9fr}
+  .bank .tr .num{font-weight:750}
+  .bank .src{grid-column:1 / -1;font-size:10px;color:var(--ink3);margin-top:2px}
+  .tr.up{grid-template-columns:1fr auto}
+  .tr.up .num{font-weight:800}
+  .tr.up .num.em{color:var(--plan)}
+
+  details.acc{margin-top:16px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  details.acc summary{list-style:none;cursor:pointer;padding:11px 12px;font-size:12.5px;font-weight:750;
+                      display:flex;align-items:center;gap:7px;background:#fafbfc}
+  details.acc summary::-webkit-details-marker{display:none}
+  details.acc summary .ar{margin-left:auto;color:var(--ink3);font-size:11px;transition:transform .2s}
+  details.acc[open] summary .ar{transform:rotate(180deg)}
+  details.acc .in{padding:10px 10px 12px}
+  .cardtbl .tr{grid-template-columns:62px 1fr 1fr 1fr;gap:4px}
+  .cardtbl .tr.h{font-size:9.5px}
+  .cardtbl .num{font-size:11px}
+  .cardtbl .num small{display:block;font-size:8.5px;color:var(--ink3);font-weight:600;margin-top:1px}
+  .cardtbl .tr .c1 small{display:block}
+  .cardtbl .subrow{display:block;padding:0 10px 7px;background:#fff}
+  .cardtbl .subrow .sub{margin-top:0}
+  .chan .tr{grid-template-columns:1.4fr .6fr 1fr .6fr}
+  .sub2{font-size:10.5px;color:var(--ink2);margin:8px 1px 0;line-height:1.5}
+
+  .emptybox{text-align:center;color:var(--ink2);font-size:12.5px;padding:26px 10px;border:1px dashed var(--line);
+            border-radius:12px;background:#fbfcfd}
+
+  footer.ft{max-width:1040px;margin:22px auto 0;padding:0 16px;font-size:10.5px;color:var(--ink3);line-height:1.6}
+</style>
+<style>
+  /* ---------- 로그인 게이트 ---------- */
+  body.locked{overflow:hidden}
+  body.locked > header.top, body.locked > .wrap, body.locked > footer.ft,
+  body.locked > .scrim, body.locked > aside.sheet{display:none}
+  .gate{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:22px;
+        background:radial-gradient(1100px 560px at 50% -12%,#e6eefc 0%,#f3f5f8 58%,#f3f5f8 100%)}
+  body.locked .gate{display:flex}
+  .gatecard{width:100%;max-width:370px;background:#fff;border:1px solid var(--line);border-radius:20px;
+            padding:26px 22px 20px;box-shadow:0 12px 44px rgba(15,23,42,.10);text-align:center}
+  .gatecard .glogo{font-size:11.5px;font-weight:800;letter-spacing:3px;color:var(--ink3)}
+  .gatecard h1{margin:7px 0 9px;font-size:25px;letter-spacing:-.9px}
+  .gatecard .gsub{margin:0 0 18px;font-size:12.5px;color:var(--ink2);line-height:1.65}
+  .gbtn{width:100%;padding:13px;font-size:14px;border-radius:12px}
+  .gbtn+ .gbtn{margin-top:8px}
+  .gmsg{margin-top:11px;font-size:11.5px;color:var(--hol);min-height:1em;line-height:1.55;white-space:pre-wrap;text-align:left}
+  .gmsg.ok{color:var(--ok)}
+  .gfoot{margin:17px 0 0;font-size:10.5px;color:var(--ink3);line-height:1.65}
+
+  /* ---------- 매장 온보딩 ---------- */
+  .onboard{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:15px 14px;box-shadow:var(--shadow)}
+  .onboard h3{margin:0 0 4px;font-size:14px;letter-spacing:-.3px}
+  .onboard p{margin:0 0 11px;font-size:12px;color:var(--ink2);line-height:1.55}
+  .fld{display:grid;gap:9px;grid-template-columns:1fr}
+  @media(min-width:660px){.fld{grid-template-columns:1fr 1fr 1fr}}
+  .fld label{display:block;font-size:10.5px;color:var(--ink2);font-weight:700;margin-bottom:4px}
+  .fld input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px;
+             font-family:inherit;background:#fff;color:var(--ink)}
+  .fld input:focus{outline:2px solid #cfe0fb;border-color:#9cc0f5}
+  .onboard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+  .onboard .msg{font-size:11.5px;margin-top:9px;color:var(--ink2)}
+  .onboard .msg.err{color:var(--hol)}
+  select.storeSel{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;
+                  font-family:inherit;background:#fff;color:var(--ink);max-width:100%}
+  .storenone{font-size:11.5px;color:var(--ink3)}
+</style>
+</head>
+<body class="locked">
+
+<div class="gate" id="gate">
+  <div class="gatecard">
+    <div class="glogo">AMATDA</div>
+    <h1>매출달력</h1>
+    <p class="gsub">매장 매출과 통장 입금을 한 장의 달력으로 봅니다.<br>
+      매출 자료는 <b>로그인한 뒤에만</b> 불러옵니다.</p>
+    <button class="btn gbtn" id="gateLogin">Google 계정으로 로그인</button>
+    <div class="gmsg" id="gateMsg"></div>
+    <p class="gfoot">로그인 전에는 어떤 매출 숫자도 내려받지 않습니다.<br>허용된 계정으로만 열립니다.</p>
+  </div>
+</div>
+
+<header class="top">
+  <div class="topin">
+    <div class="brand"><b>아맞다</b><span id="brandSub">매출달력 v0.1</span></div>
+    <div class="sp"></div>
+    <span class="chip" id="modeChip"><span class="dot"></span><span id="modeText">—</span></span>
+    <button class="btn ghost sm" id="authBtn">로그아웃</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section id="onboard" class="onboard" hidden>
+    <h3>매장을 연결해 주세요</h3>
+    <p>처음 한 번만 하면 됩니다. 브랜드와 매장명을 넣으면 그 매장의 달력이 열립니다.
+      이미 만든 매장이면 <b>매장 코드</b>만 넣고 [매장 연결]을 누르세요.</p>
+    <div class="fld">
+      <div><label for="obBrand">브랜드</label><input id="obBrand" placeholder="예: 맘스터치" autocomplete="off"></div>
+      <div><label for="obName">매장명</label><input id="obName" placeholder="예: 왕십리 뉴타운점" autocomplete="off"></div>
+      <div><label for="obCode">매장 코드 (영문·숫자)</label><input id="obCode" placeholder="예: wangsimni01" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="obStart">매장 연결</button>
+      <button class="btn ghost" id="obNew">새 매장 코드 만들기</button>
+    </div>
+    <div class="msg" id="obMsg"></div>
+  </section>
+
+  <section class="hero">
+    <h1 id="heroName">매장을 연결해 주세요</h1>
+    <p id="heroSub">2026년 12월</p>
+    <div class="src" id="heroSrc"></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi">
+      <div class="lb" id="kSalesLb">누적 매출</div>
+      <div class="v" id="kSales">—</div>
+      <div class="s" id="kSalesSub">POS 실매출 합계</div>
+    </div>
+    <div class="kpi dep">
+      <div class="lb" id="kBankLb">통장 입금</div>
+      <div class="v" id="kBank">—</div>
+      <div class="s" id="kBankSub">카드·플랫폼·PG 입금</div>
+    </div>
+    <div class="kpi plan wide">
+      <div class="lb" id="kPlanLb">입금 예정</div>
+      <div class="v" id="kPlan">—</div>
+      <div class="s" id="kPlanSub">—</div>
+    </div>
+  </section>
+
+  <div class="calhead">
+    <h2>2026년 12월</h2>
+    <div class="lg">
+      <span class="a"><i></i>매출</span><span class="b"><i></i>입금</span><span class="c"><i></i>예정</span>
+    </div>
+  </div>
+
+  <section class="cal" aria-label="2026년 12월 매출 달력">
+    <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <p class="fn" id="footnote"></p>
+
+  <section class="sync" id="syncBox">
+    <h3>데이터 <span class="chip" id="fbChip" style="margin-left:4px"><span class="dot"></span>미연결</span></h3>
+    <p id="syncHint">로그인하면 이 계정의 매장 자료를 Firestore에서 불러옵니다.
+      백업 JSON(<code>app_data.json</code>)이 있으면 [백업 JSON 불러오기]로 한 번에 올릴 수 있습니다.</p>
+    <div class="row">
+      <label class="btn" id="importLb" for="jsonFile">백업 JSON 불러오기
+        <input type="file" id="jsonFile" accept="application/json,.json" hidden></label>
+      <button class="btn ghost" id="loadBtn">Firestore에서 불러오기</button>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <select class="storeSel" id="storeSel" aria-label="매장 선택"></select>
+      <button class="btn ghost sm" id="switchBtn">전환</button>
+      <button class="btn ghost sm" id="addBtn">＋ 새 매장</button>
+    </div>
+    <div class="msg" id="fbMsg"></div>
+  </section>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="sh-head">
+    <div class="t"><h3 id="shTitle">—</h3><p id="shSub">—</p></div>
+    <button class="sh-close" id="shClose" aria-label="닫기">✕</button>
+  </div>
+  <div class="sh-body" id="shBody"></div>
+</aside>
+
+<footer class="ft">
+  아맞다 매출달력 v0.1 · <span id="ftLine">Firestore에 저장된 값만 표시합니다</span><br>
+  로그인 후 불러온 문서 값을 그대로 보여 줍니다. 매출 실데이터는 이 HTML 안에 들어 있지 않습니다.
+</footer>
+
+
+<script>
+/* ============================================================
+   아맞다 매출달력 · Firebase Hosting build
+   - 이 파일에는 매출 숫자가 하나도 없습니다.
+   - 모든 값은 Google 로그인 후 Firestore(stores/{storeId}/daily/*)에서만 읽습니다.
+   ============================================================ */
+const FB_CONFIG = {
+  apiKey: "AIzaSyBO66JVlcSSdrpKY050tAZtHd5Z2ZJL4Ws",
+  authDomain: "lazysalesman-74609.firebaseapp.com",
+  projectId: "lazysalesman-74609",
+  storageBucket: "lazysalesman-74609.firebasestorage.app",
+  messagingSenderId: "1089762933532",
+  appId: "1:1089762933532:web:ed576fffb67feca17058d9"
+};
+const FB_VERSION = "10.12.2";
+const DEFAULT_FOOTNOTE = "※ 이동식 단말기·매입반송·카드사별 입금일 차이(삼성 D+1 등)로 일별 입금액은 소폭 차이가 날 수 있으며, 주간 누적 기준으로는 일치합니다.";
+
+const DATA = {
+  store: { code: "", brand: "", name: "" },
+  days: {},
+  upcoming: {},
+  footnote: DEFAULT_FOOTNOTE,
+  verifiedThrough: ""
+};
+let STORE_PATH = null;   // ["stores", code, "daily"] — 로그인·매장 연결 후에만 채워진다
+
+/* ---------- helpers ---------- */
+const WD = ["일","월","화","수","목","금","토"];
+const $ = (s) => document.querySelector(s);
+const num = (n) => (n === null || n === undefined || Number.isNaN(n)) ? "—" : n.toLocaleString("ko-KR");
+const compact = (n) => {
+  if (n === null || n === undefined || Number.isNaN(n)) return "—";
+  if (n === 0) return "0";
+  if (Math.abs(n) >= 100000000) return (n/100000000).toFixed(2).replace(/\.?0+$/,"") + "억";
+  if (Math.abs(n) >= 1000000) return Math.round(n/10000).toLocaleString("ko-KR") + "만";
+  if (Math.abs(n) >= 10000) return (n/10000).toFixed(1).replace(/\.0$/,"") + "만";
+  return n.toLocaleString("ko-KR");
+};
+const pad = (n) => String(n).padStart(2, "0");
+const dkey = (y,m,d) => `${y}-${pad(m)}-${pad(d)}`;
+function parseKey(k){ const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); }
+function weekdayShort(k){ return WD[parseKey(k).getDay()]; }
+function mdLabel(k){ const dt = parseKey(k); return `${dt.getMonth()+1}/${dt.getDate()}(${WD[dt.getDay()]})`; }
+function payLabel(s){
+  if (!s) return "—";
+  if (s === "즉시") return "즉시";
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})\s*(?:\((\S)\))?/);
+  if (!m) return s;
+  const dt = new Date(+m[1], +m[2]-1, +m[3]);
+  return `${+m[2]}/${+m[3]}(${WD[dt.getDay()]})`;
+}
+function errText(e){
+  const c = e && (e.code || e.message) || String(e);
+  if (String(c).includes("permission-denied")) return c + " — Firestore 보안 규칙이 막았습니다. 이 계정에 읽기/쓰기 권한이 있는지 확인해 주세요.";
+  if (String(c).includes("unavailable") || String(c).includes("network")) return c + " — 네트워크를 확인해 주세요.";
+  return c;
+}
+
+/* ---------- state ---------- */
+const Y = 2026, M = 12, DAYS = 31;
+const state = { days: {}, synced: {}, fb: null, user: null, busy: false, store: { code:"", brand:"", name:"" } };
+const TODAY = (() => { const t = new Date(); return (t.getFullYear() === Y && t.getMonth()+1 === M) ? dkey(Y,M,t.getDate()) : null; })();
+
+/* ============================================================
+   달력
+   ============================================================ */
+function dayCellInfo(ds){
+  const rec = state.days[ds];
+  const up = (DATA.upcoming || {})[ds];
+  const dt = parseKey(ds);
+  const dow = dt.getDay();
+  const isWeekend = dow === 0 || dow === 6;
+  const info = { ds, dow, isWeekend, sales: null, dep: null, depPlan: false, depUnknown: false, hol: false, verified: false };
+  if (rec){
+    info.verified = true;
+    info.sales = (rec.real === undefined ? null : rec.real);
+    info.dep = rec.bank ? (rec.bank.total || 0) : 0;
+    if (isWeekend && info.dep === 0) info.hol = true;
+  } else if (up && up.length){
+    const known = up.reduce((a,x)=> a + (x.a || 0), 0);
+    info.depPlan = true;
+    info.dep = known || null;
+    info.depUnknown = up.some(x => !x.a);
+  } else if (isWeekend){
+    info.hol = true; info.dep = 0;
+  }
+  return info;
+}
+
+function renderCalendar(){
+  const grid = $("#grid");
+  if (!grid) return;
+  const firstDow = new Date(Y, M-1, 1).getDay();
+  let html = "";
+  for (let i=0;i<firstDow;i++) html += '<div class="cell empty"></div>';
+  for (let d=1; d<=DAYS; d++){
+    const ds = dkey(Y,M,d);
+    const info = dayCellInfo(ds);
+    const cls = ["cell"];
+    if (info.dow === 0) cls.push("sun");
+    if (info.dow === 6) cls.push("sat");
+    if (info.verified) cls.push("verified"); else cls.push("future");
+    if (ds === TODAY) cls.push("today");
+    let tags = "";
+    if (ds === TODAY) tags += '<span class="tag today" title="오늘"><i></i><b>오늘</b></span>';
+    else if (state.synced[ds]) tags += '<span class="tag cloud" title="Firestore 저장됨"><i></i><b>☁ 저장</b></span>';
+    else if (ds === "2026-12-25") tags += '<span class="tag" title="공휴일"><i></i><b>공휴일</b></span>';
+    else if (info.depPlan) tags += '<span class="tag" title="입금 예정"><i></i><b>예정</b></span>';
+
+    let sRow, dRow;
+    if (info.sales !== null){
+      sRow = `<div class="row"><span class="k">매출</span><span class="n">${compact(info.sales)}</span></div>`;
+    } else {
+      sRow = `<div class="row zero"><span class="k">매출</span><span class="n">–</span></div>`;
+    }
+    if (info.depUnknown && !info.dep){
+      dRow = `<div class="row plan"><span class="k">입금</span><span class="n">예정</span></div>`;
+    } else if (info.hol && (info.dep === 0)){
+      dRow = `<div class="row zero"><span class="k">입금</span><span class="n"><span class="tx-min">휴일</span><span class="tx-full">휴일 0원</span></span></div>`;
+    } else if (info.depPlan){
+      dRow = `<div class="row plan"><span class="k">입금</span><span class="n">${compact(info.dep)}</span></div>`;
+    } else if (info.dep !== null){
+      dRow = `<div class="row dep"><span class="k">입금</span><span class="n">${compact(info.dep)}</span></div>`;
+    } else {
+      dRow = `<div class="row zero"><span class="k">입금</span><span class="n">–</span></div>`;
+    }
+    html += `<button class="${cls.join(" ")}" data-date="${ds}">
+      <div class="dn">${d}<span class="wd">${WD[info.dow]}</span></div>
+      ${tags}${sRow}${dRow}</button>`;
+  }
+  const used = firstDow + DAYS;
+  for (let i=used; i%7!==0; i++) html += '<div class="cell empty"></div>';
+  grid.innerHTML = html;
+  grid.querySelectorAll(".cell[data-date]").forEach(el => {
+    el.addEventListener("click", () => openSheet(el.dataset.date));
+  });
+}
+
+function calcKPI(){
+  let sales = 0, bank = 0, n = 0, unknown = false;
+  const keys = Object.keys(state.days).sort();
+  keys.forEach(k => {
+    const r = state.days[k] || {};
+    sales += r.real || 0;
+    bank += (r.bank && r.bank.total) || 0;
+    if (typeof r.real === "number") n++;
+  });
+  let plan = 0;
+  Object.keys(DATA.upcoming || {}).forEach(k => (DATA.upcoming[k] || []).forEach(x => {
+    if (x.a) plan += x.a; else unknown = true;
+  }));
+  return { sales, bank, plan, unknown, n, from: keys[0] || "", to: keys[keys.length-1] || "" };
+}
+
+function renderKPIs(){
+  const k = calcKPI();
+  const rng = k.n ? `${mdLabel(k.from)}~${mdLabel(k.to)}` : "";
+  $("#kSalesLb").textContent = k.n ? `${rng} 누적 매출` : "누적 매출";
+  $("#kSales").textContent = k.n ? compact(k.sales) : "—";
+  $("#kSalesSub").textContent = k.n ? `${num(k.sales)}원 · POS 실매출 합계` : "불러온 기록 없음";
+  $("#kBankLb").textContent = k.n ? "통장 입금 확인" : "통장 입금";
+  $("#kBank").textContent = k.n ? compact(k.bank) : "—";
+  $("#kBankSub").textContent = k.n ? `${num(k.bank)}원 · 카드·플랫폼·PG 입금` : "불러온 기록 없음";
+  $("#kPlanLb").textContent = "입금 예정";
+  $("#kPlan").textContent = (k.plan || k.unknown) ? (k.plan ? compact(k.plan) : "미정") : "—";
+  $("#kPlanSub").textContent = k.plan ? `${num(k.plan)}원${k.unknown ? " (+금액 미정)" : ""} · 매출일 +2영업일 기준` : "예정 내역 없음";
+  const ft = $("#ftLine");
+  if (ft) ft.textContent = k.n
+    ? `${storeLabel()} · 데이터 기준 ${DATA.verifiedThrough || k.to}`
+    : "Firestore에 저장된 값만 표시합니다";
+}
+
+/* ============================================================
+   날짜 패널
+   ============================================================ */
+function payISO(s){ const m = String(s || "").match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ""; }
+function settleRow(s){
+  const pay = payLabel(s.pay);
+  const iso = payISO(s.pay);
+  const planned = iso && DATA.verifiedThrough && iso > DATA.verifiedThrough;
+  const note = s.note ? `<div class="sub">${s.note}</div>` : "";
+  return `<div class="tr ${planned ? "pending" : ""}">
+    <div class="c1">${s.s}</div>
+    <div class="num">${s.pos === null ? "—" : num(s.pos)}</div>
+    <div class="num em">${s.net === null ? "—" : num(s.net)}</div>
+    <div class="pay">${pay}${s.ded ? `<small>차감 ${num(s.ded)}</small>` : ""}</div>
+    ${note}
+  </div>`;
+}
+
+function cardTable(rec){
+  const cards = rec.cards || [];
+  if (!cards.length) return '<div class="emptybox">카드사별 내역이 저장되어 있지 않습니다.</div>';
+  const rows = cards.map(c => {
+    const fee = c.fee ? `<small>−${num(c.fee)}</small>` : "";
+    const kcp = c.kcp ? `<small>KCP예정</small>` : "";
+    const note = c.note ? `<div class="tr subrow"><div class="sub">${c.note}</div></div>` : "";
+    const netCell = c.net !== null && c.net !== undefined ? num(c.net) + fee
+                  : (c.kcp !== null && c.kcp !== undefined ? num(c.kcp) + kcp : "—");
+    return `<div class="tr">
+      <div class="c1">${c.n}<small>${c.c === null || c.c === undefined ? "" : c.c + "건"}</small></div>
+      <div class="num">${num(c.sales)}</div>
+      <div class="num em">${netCell}</div>
+      <div class="num">${c.bank === null || c.bank === undefined ? "—" : num(c.bank)}</div>
+    </div>${note}`;
+  }).join("");
+  const sum = cards.reduce((a,c)=>a+(c.sales||0),0);
+  const sumBank = cards.reduce((a,c)=>a+(c.bank||0),0);
+  const sumNet = cards.reduce((a,c)=>a+(c.net || c.kcp || 0),0);
+  return `<div class="cardtbl"><div class="tr h"><div>카드사</div><div>매출</div><div>실입금</div><div>통장</div></div>
+    ${rows}
+    <div class="tr tot"><div>합계</div>
+      <div class="num">${num(sum)}</div><div class="num">${sumNet ? num(sumNet) : "—"}</div><div class="num">${num(sumBank)}</div></div></div>`;
+}
+
+function channelTable(rec){
+  const ch = rec.channels || [];
+  if (!ch.length) return '<div class="emptybox">채널별 내역이 저장되어 있지 않습니다.</div>';
+  const rows = ch.map(c => `<div class="tr">
+    <div class="c1">${c.n}${c.note ? `<small>${c.note}</small>` : ""}</div>
+    <div class="num">${num(c.c)}</div>
+    <div class="num">${num(c.a)}</div>
+    <div class="num">${c.pct || ""}</div></div>`).join("");
+  return `<div class="chan"><div class="tr h"><div>채널</div><div>건수</div><div>매출</div><div>비중</div></div>${rows}
+    <div class="tr tot"><div>합계</div><div class="num">${num(rec.receipts)}</div><div class="num">${num(rec.real)}</div><div class="num">100%</div></div></div>`;
+}
+
+function bankBlock(rec){
+  const bank = rec.bank || {};
+  if (!bank.total){
+    return `<div class="emptybox">이 날은 통장 입금이 없습니다.${bank.note ? `<br><small>${bank.note}</small>` : ""}</div>`;
+  }
+  const items = [...(bank.items || [])].sort((a,b)=> b.a - a.a).map(it => {
+    const src = (it.src && it.src.length) ? `<div class="src">적요: ${[].concat(it.src).join(" · ")}</div>` : "";
+    return `<div class="tr"><div class="c1">${it.n}</div><div class="num">${num(it.a)}</div>${src}</div>`;
+  }).join("");
+  return `<div class="bank">
+    <div class="tr h"><div>입금처</div><div>금액(원)</div></div>
+    ${items}
+    <div class="tr tot"><div>합계</div><div class="num">${num(bank.total)}</div></div>
+  </div>`;
+}
+
+function upcomingBlock(list){
+  const rows = list.map(x => `<div class="tr up ${x.status === "예정" ? "pending" : ""}">
+    <div class="c1">${x.s}<small>${x.status}</small></div>
+    <div class="num em">${x.a ? num(x.a) : "미정"}</div>
+    ${x.note ? `<div class="sub">${x.note}</div>` : ""}</div>`).join("");
+  return `<div class="tbl up"><div class="tr h up"><div>정산 건</div><div>금액(원)</div></div>${rows}</div>`;
+}
+
+function openSheet(ds){
+  const rec = state.days[ds];
+  const up = (DATA.upcoming || {})[ds];
+  const dt = parseKey(ds);
+  const title = document.querySelector("#shTitle");
+  const sub = document.querySelector("#shSub");
+  const body = document.querySelector("#shBody");
+  const bankTotal = (rec && rec.bank && rec.bank.total) || 0;
+
+  title.innerHTML = `${dt.getMonth()+1}월 ${dt.getDate()}일 <span style="font-size:12px;color:#94a3b8;font-weight:700">${WD[dt.getDay()]}요일</span>` +
+    (rec ? '<span class="badge">확정</span>' : (up ? '<span class="badge plan">입금 예정</span>' : '<span class="badge none">기록 없음</span>'));
+
+  if (rec){
+    sub.textContent = `POS 총매출 ${num(rec.real)}원 · 이 날 통장 입금 ${num(bankTotal)}원`;
+    const settle = rec.settle || [];
+    const settleSum = settle.reduce((a,s)=> a + (s.net || 0), 0);
+    body.innerHTML = `
+      <div class="duo">
+        <div class="box"><div class="lb">POS 총매출 (실매출)</div><div class="v">${num(rec.real)}</div>
+          <div class="s">총매출 ${num(rec.total)} · 할인·취소 ${num(rec.discount)}</div></div>
+        <div class="box dep"><div class="lb">이 날 통장 입금</div><div class="v">${num(bankTotal)}</div>
+          <div class="s">${bankTotal ? "카드·플랫폼 정산 입금" : "입금 없음"}</div></div>
+      </div>
+      <div class="mini">
+        <div><div class="lb">영수건수</div><div class="v">${num(rec.receipts)}건</div></div>
+        <div><div class="lb">영수단가</div><div class="v">${num(rec.avg)}원</div></div>
+        <div><div class="lb">현금</div><div class="v">${num((settle.find(s=>s.s==="현금")||{}).pos || 0)}원</div></div>
+      </div>
+
+      <h4 class="sec">정산 주체별 <span class="cnt">포스 매출 → 실입금 · 입금일</span></h4>
+      <div class="tbl">
+        <div class="tr h"><div>정산 주체</div><div>포스 매출</div><div>실입금</div><div>입금일</div></div>
+        ${settle.map(settleRow).join("")}
+      </div>
+      <div class="sub2">표 기재 실입금 합계 ${num(settleSum)}원 · 카드 대금은 매출일 +2영업일, 배민 D+3 · 쿠팡이츠 D+4(지갑) · 요기요 D+5영업일이고, 빈칸(—)은 그 날 통장 수치로 아직 확정되지 않은 금액입니다.</div>
+
+      <h4 class="sec">이 날 통장에 들어온 돈 <span class="cnt">은행 입금 내역</span></h4>
+      ${rec.bank && rec.bank.note ? `<div class="note">${rec.bank.note}</div>` : ""}
+      ${bankBlock(rec)}
+
+      <details class="acc">
+        <summary>자세히 보기 — 카드사별 · 채널별 <span class="ar">▾</span></summary>
+        <div class="in">
+          ${cardTable(rec)}
+          ${(rec.cardNote && rec.cardNote.length) ? `<div class="sub2">${rec.cardNote.map(n=>String(n).replace(/^·\s*/,"")).join("<br>")}</div>` : ""}
+          <h4 class="sec">채널별 매출</h4>
+          ${channelTable(rec)}
+        </div>
+      </details>
+
+      <p class="fn" style="margin-top:14px">${DATA.footnote}</p>
+    `;
+  } else if (up && up.length){
+    const known = up.reduce((a,x)=> a + (x.a||0), 0);
+    const anyUnknown = up.some(x=>!x.a);
+    sub.textContent = known ? `이 날 들어올 정산 ${num(known)}원${anyUnknown ? " (+금액 미정)" : ""}` : "이 날 들어올 정산 · 금액 미정";
+    body.innerHTML = `
+      <div class="duo">
+        <div class="box"><div class="lb">이 날 매출</div><div class="v" style="color:#94a3b8">–</div>
+          <div class="s">매출 기록 전</div></div>
+        <div class="box dep"><div class="lb">이 날 입금 예정</div><div class="v">${known ? num(known) : "미정"}</div>
+          <div class="s">${known ? (anyUnknown ? "일부 금액 미정" : "확정·예정 금액") : "정산 전"}</div></div>
+      </div>
+      <h4 class="sec">입금 예정 내역</h4>
+      ${upcomingBlock(up)}
+      <div class="sub2">카드 대금은 매출일 +2영업일, 배민 D+3, 쿠팡이츠 D+4(지갑 인출), 요기요 D+5영업일입니다. 카드 예정액은 수수료 차감 전 금액입니다.</div>
+      <p class="fn" style="margin-top:14px">${DATA.footnote}</p>
+    `;
+  } else {
+    const dow = dt.getDay();
+    const weekend = dow === 0 || dow === 6;
+    sub.textContent = weekend ? "휴일 — 카드·플랫폼 입금 없음" : "아직 기록이 없습니다";
+    body.innerHTML = `<div class="emptybox">
+      ${weekend ? "토·일요일은 은행 입금이 없습니다.<br>금·토·일 매출 카드 대금은 <b>다음 주 화요일</b>에 한꺼번에 들어옵니다."
+                : "이 날의 매출과 입금 기록이 아직 없습니다."}
+    </div>`;
+  }
+  document.querySelector("#scrim").classList.add("on");
+  document.querySelector("#sheet").classList.add("on");
+  document.body.style.overflow = "hidden";
+  body.scrollTop = 0;
+  body.querySelectorAll(".tr .sub").forEach(el => {
+    el.addEventListener("click", (ev) => { ev.stopPropagation(); el.closest(".tr").classList.toggle("open"); });
+  });
+}
+function closeSheet(){
+  document.querySelector("#scrim").classList.remove("on");
+  document.querySelector("#sheet").classList.remove("on");
+  document.body.style.overflow = "";
+}
+
+/* ============================================================
+   Firebase — 로그인 (인증 전에는 데이터를 읽지 않는다)
+   ============================================================ */
+let fbPromise = null;
+async function initFirebase(){
+  if (fbPromise) return fbPromise;
+  fbPromise = (async () => {
+    const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+    const [appMod, authMod, fsMod] = await Promise.all([
+      import(base + "firebase-app.js"),
+      import(base + "firebase-auth.js"),
+      import(base + "firebase-firestore.js")
+    ]);
+    const app = appMod.initializeApp(FB_CONFIG);
+    const auth = authMod.getAuth(app);
+    const db = fsMod.getFirestore(app);
+    state.fb = { app, auth, db, authMod, fsMod };
+    authMod.getRedirectResult(auth).catch(() => {});
+    authMod.onAuthStateChanged(auth, (user) => { handleUser(user); });
+    return state.fb;
+  })().catch(e => { fbPromise = null; throw e; });
+  return fbPromise;
+}
+
+function gateMsg(text, ok){
+  const el = $("#gateMsg");
+  el.textContent = text || "";
+  el.className = "gmsg" + (ok ? " ok" : "");
+}
+function setMsg(text, kind){
+  const el = $("#fbMsg"); if (!el) return;
+  el.textContent = text || "";
+  el.className = "msg" + (kind ? " " + kind : "");
+}
+function obMsg(text, kind){
+  const el = $("#obMsg"); if (!el) return;
+  el.textContent = text || "";
+  el.className = "msg" + (kind ? " " + kind : "");
+}
+function setBusy(b){
+  state.busy = b;
+  const load = $("#loadBtn"); if (load) load.disabled = b || !state.user || !state.store.code;
+  const imp = $("#importLb"); if (imp) imp.style.opacity = (b || !state.user || !state.store.code) ? ".45" : "1";
+  const ab = $("#authBtn"); if (ab) ab.disabled = b;
+}
+function updateAuthUI(){
+  const on = !!state.user;
+  const chip = $("#modeChip");
+  if (chip) chip.className = "chip" + (on ? " live" : "");
+  const modeText = $("#modeText");
+  if (modeText) modeText.textContent = on ? (state.store.name || "로그인됨") : "로그인 필요";
+  const fbChip = $("#fbChip");
+  if (fbChip){
+    fbChip.className = "chip" + (on ? " live" : "");
+    fbChip.innerHTML = `<span class="dot"></span>${on ? (state.store.code ? "Firestore 연결 · " + state.store.code : "매장 미연결") : "미연결"}`;
+  }
+  const ab = $("#authBtn"); if (ab) ab.textContent = on ? "로그아웃" : "로그인";
+  setBusy(state.busy);
+}
+
+function storeList(){
+  try { return JSON.parse(localStorage.getItem("amatda.stores") || "[]") || []; } catch(e){ return []; }
+}
+function rememberStore(st){
+  const list = storeList().filter(x => x.code !== st.code);
+  list.unshift({ code: st.code, brand: st.brand || "", name: st.name || "" });
+  try { localStorage.setItem("amatda.stores", JSON.stringify(list.slice(0, 50))); } catch(e){}
+}
+function renderStoreSel(){
+  const sel = $("#storeSel"); if (!sel) return;
+  const list = storeList();
+  const cur = state.store.code;
+  sel.innerHTML = list.length
+    ? list.map(x => `<option value="${x.code}"${x.code === cur ? " selected" : ""}>${(x.brand ? x.brand + " " : "")}${x.name || x.code} (${x.code})</option>`).join("")
+    : '<option value="">연결된 매장 없음</option>';
+}
+
+async function handleUser(user){
+  const prevUid = state.user && state.user.uid;
+  state.user = user || null;
+  if (!user){
+    document.body.classList.add("locked");
+    state.days = {}; state.synced = {}; DATA.days = {}; DATA.upcoming = {};
+    state.store = { code: "", brand: "", name: "" }; DATA.store = state.store; STORE_PATH = null;
+    showOnboard(false); applyStoreUI();
+    renderAll();
+    return;
+  }
+  document.body.classList.remove("locked");
+  gateMsg("");
+  if (prevUid === user.uid) { updateAuthUI(); return; }
+  updateAuthUI();
+  await resolveStore();
+}
+
+async function resolveStore(){
+  const q = new URLSearchParams(location.search);
+  const want = (q.get("s") || localStorage.getItem("amatda.store") || "").trim();
+  if (want && await openStore(want, { silent: true })) return;
+  for (const it of storeList()){
+    if (it.code === want) continue;
+    if (await openStore(it.code, { silent: true })) return;
+  }
+  showOnboard(true);
+  setMsg("아직 연결된 매장이 없습니다. 위 [매장 연결]에서 브랜드·매장명을 넣고 매장을 만들어 주세요.");
+}
+
+async function openStore(code, opt = {}){
+  if (!state.fb || !state.user || !code) return false;
+  const { db, fsMod } = state.fb;
+  try {
+    const snap = await fsMod.getDoc(fsMod.doc(db, "stores", code, "meta", "info"));
+    if (!snap.exists()) return false;
+    const m = snap.data() || {};
+    state.store = { code, brand: m.brand || "", name: m.name || "" };
+    DATA.store = state.store;
+    DATA.footnote = m.footnote || DEFAULT_FOOTNOTE;
+    DATA.verifiedThrough = m.verifiedThrough || "";
+    STORE_PATH = ["stores", code, "daily"];
+    try { localStorage.setItem("amatada.store", code); } catch(e){}
+    try { localStorage.setItem("amatda.store", code); } catch(e){}
+    rememberStore(state.store);
+    showOnboard(false);
+    applyStoreUI();
+    await loadFromFirestore({ silent: true });
+    return true;
+  } catch (e) {
+    if (!opt.silent) setMsg("매장을 열지 못했습니다: " + errText(e), "err");
+    return false;
+  }
+}
+
+function showOnboard(on){
+  const el = $("#onboard"); if (el) el.hidden = !on;
+}
+function storeLabel(){
+  const b = (state.store.brand || "").trim();
+  const n = (state.store.name || "").trim();
+  if (!n) return b || state.store.code || "";
+  if (!b) return n;
+  return n.startsWith(b) ? n : `${b} ${n}`;
+}
+function applyStoreUI(){
+  const st = state.store;
+  const label = storeLabel();
+  const heroName = $("#heroName");
+  if (heroName) heroName.textContent = st.code ? label : "매장을 연결해 주세요";
+  const heroSub = $("#heroSub");
+  if (heroSub) heroSub.textContent = st.code ? "2026년 12월 · 날짜를 누르면 정산 주체별 내역이 열립니다" : "2026년 12월 · 로그인하고 매장을 연결하면 달력이 채워집니다";
+  const heroSrc = $("#heroSrc");
+  if (heroSrc) heroSrc.textContent = st.code
+    ? `Firestore stores/${st.code}/daily · 로그인 후 불러온 값${DATA.verifiedThrough ? " · 기준 " + DATA.verifiedThrough : ""}`
+    : "";
+  document.title = st.code ? `아맞다 매출달력 · ${label}` : "아맞다 매출달력";
+  const fn = $("#footnote"); if (fn) fn.textContent = DATA.footnote;
+  updateAuthUI(); renderStoreSel();
+}
+function renderAll(){ renderKPIs(); renderCalendar(); applyStoreUI(); }
+
+async function signIn(){
+  try {
+    gateMsg("");
+    setBusy(true);
+    const fb = await initFirebase();
+    const provider = new fb.authMod.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await fb.authMod.signInWithPopup(fb.auth, provider);
+    gateMsg("");
+  } catch (e) {
+    console.error(e);
+    const code = String((e && (e.code || e.message)) || e);
+    let hint = "";
+    if (code.includes("unauthorized-domain")) hint = "\n이 주소가 Firebase Authentication › 승인된 도메인에 없습니다.";
+    else if (code.includes("operation-not-allowed") || code.includes("configuration-not-found")) hint = "\nFirebase 콘솔 › Authentication › 로그인 방법에서 Google을 사용 설정해야 합니다.";
+    else if (code.includes("popup-blocked") || code.includes("operation-not-supported")) {
+      try {
+        const fb = await initFirebase();
+        const provider = new fb.authMod.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await fb.authMod.signInWithRedirect(fb.auth, provider);
+        return;
+      } catch (e2) { gateMsg("로그인 실패: " + code, false); return; }
+    }
+    else if (code.includes("cancelled-popup")) hint = "\n로그인 창을 닫았습니다. 다시 눌러 주세요.";
+    else if (code.includes("network")) hint = "\n네트워크를 확인해 주세요.";
+    gateMsg("로그인 실패: " + code + hint, false);
+  } finally { setBusy(false); updateAuthUI(); }
+}
+
+async function signOutNow(){
+  try {
+    const fb = await initFirebase();
+    await fb.authMod.signOut(fb.auth);
+    try { localStorage.removeItem("amatda.signed"); } catch(e){}
+    setMsg("로그아웃했습니다.");
+  } catch (e) { setMsg("로그아웃 실패: " + errText(e), "err"); }
+}
+
+/* ============================================================
+   Firestore 쓰기/읽기
+   ============================================================ */
+function ownerFields(){
+  return { ownerUid: state.user.uid, ownerEmail: state.user.email || "" };
+}
+function docPayload(ds, rec){
+  return Object.assign({
+    date: ds,
+    store: state.store.name,
+    storeCode: state.store.code,
+    brand: state.store.brand || "",
+    total: rec.total ?? null,
+    receipts: rec.receipts ?? null,
+    avg: rec.avg ?? null,
+    discount: rec.discount ?? null,
+    real: rec.real ?? null,
+    channels: rec.channels || [],
+    settle: rec.settle || [],
+    cards: rec.cards || [],
+    bank: rec.bank || null,
+    cardGroup: rec.cardGroup || "",
+    cardNote: rec.cardNote || [],
+    verified: true,
+    verifiedThrough: DATA.verifiedThrough || ds,
+    updatedAt: new Date().toISOString()
+  }, ownerFields());
+}
+
+async function loadFromFirestore({ silent } = {}){
+  if (!state.user || !STORE_PATH) return;
+  if (!silent) { setBusy(true); setMsg("Firestore에서 불러오는 중…"); }
+  try {
+    const { db, fsMod } = state.fb;
+    state.days = {}; state.synced = {};
+    // 보안 규칙: 본인(ownerUid) 문서만 읽을 수 있으므로 쿼리에도 ownerUid 조건을 넣는다
+    const q = fsMod.query(fsMod.collection(db, ...STORE_PATH),
+                          fsMod.where("ownerUid", "==", state.user.uid));
+    const snap = await fsMod.getDocs(q);
+    let n = 0, last = "";
+    snap.forEach(d => {
+      const data = d.data() || {};
+      if (!/^2026-12-\d{2}$/.test(d.id)) return;
+      if (typeof data.real !== "number") return;
+      data.channels = data.channels || [];
+      data.settle = data.settle || [];
+      data.cards = data.cards || [];
+      data.cardNote = data.cardNote || [];
+      data.bank = data.bank || { total: 0, items: [] };
+      data.bank.items = data.bank.items || [];
+      if (typeof data.bank.total !== "number") data.bank.total = 0;
+      state.days[d.id] = data;
+      state.synced[d.id] = true;
+      delete DATA.upcoming[d.id];
+      if (d.id > last) last = d.id;
+      n++;
+    });
+    if (last && (!DATA.verifiedThrough || last > DATA.verifiedThrough)) DATA.verifiedThrough = last;
+    renderAll();
+    if (!silent) setMsg(n ? `${n}일치를 불러와 달력에 반영했습니다.` : "저장된 12월 문서가 없습니다. [백업 JSON 불러오기]로 올려 주세요.", n ? "ok" : "");
+  } catch (e) {
+    console.error(e);
+    renderAll();
+    if (!silent) setMsg("불러오기 실패: " + errText(e), "err");
+    else setMsg("불러오기 실패: " + errText(e), "err");
+  } finally { if (!silent) setBusy(false); }
+}
+
+/* 백업 JSON(app_data.json) → 현재 매장 */
+async function importJson(file){
+  if (!state.user) { setMsg("먼저 로그인해 주세요.", "err"); return; }
+  if (!STORE_PATH) { setMsg("먼저 매장을 연결해 주세요.", "err"); return; }
+  let obj;
+  try {
+    const text = await file.text();
+    obj = JSON.parse(text);
+  } catch (e) {
+    setMsg("JSON을 읽지 못했습니다: " + (e.message || e), "err");
+    return;
+  }
+  const days = obj && obj.days;
+  if (!days || typeof days !== "object") {
+    setMsg("이 파일에는 days 데이터가 없습니다. app_data.json 형식이어야 합니다.", "err");
+    return;
+  }
+  const keys = Object.keys(days).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+  if (!keys.length) { setMsg("파일에 날짜 문서가 없습니다.", "err"); return; }
+  const sum = keys.reduce((a,k) => a + ((days[k] && days[k].real) || 0), 0);
+  const fileCode = (obj.store && obj.store.code) || "";
+  const note = fileCode && fileCode !== state.store.code
+    ? `\n파일의 매장 코드(${fileCode})와 현재 매장(${state.store.code})이 다릅니다. 현재 매장에 저장합니다.`
+    : "";
+  const ok = confirm(`백업 확인\n\n· ${keys.length}일치 (${keys[0]} ~ ${keys[keys.length-1]})\n· 매출 합계 ${num(sum)}원\n· 저장 위치 stores/${state.store.code}/daily${note}\n\n같은 날짜 문서는 덮어씁니다. 계속할까요?`);
+  if (!ok) return;
+
+  setBusy(true); setMsg("저장 중… (일자별 문서)");
+  try {
+    const { db, fsMod } = state.fb;
+    if (obj.store && obj.store.name && !state.store.name){
+      state.store.name = obj.store.name;
+      if (obj.store.brand) state.store.brand = obj.store.brand;
+    }
+    if (!DATA.verifiedThrough) DATA.verifiedThrough = obj.verifiedThrough || keys[keys.length-1];
+    for (let i = 0; i < keys.length; i += 400){
+      const batch = fsMod.writeBatch(db);
+      keys.slice(i, i+400).forEach(ds => {
+        batch.set(fsMod.doc(db, ...STORE_PATH, ds), docPayload(ds, days[ds] || {}), { merge: true });
+      });
+      await batch.commit();
+    }
+    if (obj.footnote) DATA.footnote = obj.footnote;
+    await fsMod.setDoc(fsMod.doc(db, "stores", state.store.code, "meta", "info"), Object.assign({
+      brand: state.store.brand || "",
+      name: state.store.name || state.store.code,
+      days: keys.length,
+      firstDate: keys[0],
+      lastDate: keys[keys.length-1],
+      footnote: DATA.footnote,
+      verifiedThrough: DATA.verifiedThrough || keys[keys.length-1],
+      updatedAt: new Date().toISOString()
+    }, ownerFields()), { merge: true });
+    setMsg(`${keys.length}일치를 저장했습니다 · stores/${state.store.code}/daily/${keys[0]} … ${keys[keys.length-1]}`, "ok");
+    await loadFromFirestore({ silent: true });
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    setMsg("저장 실패: " + errText(e), "err");
+  } finally { setBusy(false); }
+}
+
+/* 매장 만들기 / 연결 */
+function autoCode(text){
+  let h = 0;
+  for (const ch of (text || "store")) h = (h * 31 + ch.codePointAt(0)) % 2176782336;
+  return "st" + h.toString(36).padStart(5, "0");
+}
+
+async function connectStore(){
+  if (!state.user) { gateMsg("먼저 로그인해 주세요."); return; }
+  const brand = ($("#obBrand").value || "").trim();
+  const name = ($("#obName").value || "").trim();
+  let code = ($("#obCode").value || "").trim().toLowerCase();
+  if (!code) code = autoCode(brand + name);
+  if (!/^[a-z0-9][a-z0-9_-]{2,31}$/.test(code)){
+    obMsg("매장 코드는 영문 소문자·숫자로 3~32자여야 합니다(예: wangsimni01).", "err");
+    return;
+  }
+  if (!name){ obMsg("매장명을 넣어 주세요.", "err"); return; }
+  obMsg("연결 중…");
+  try {
+    const { db, fsMod } = state.fb;
+    const ref = fsMod.doc(db, "stores", code, "meta", "info");
+    // 읽어 보지 않고 바로 쓴다: 새 코드면 create, 내 매장이면 update(merge).
+    // 다른 사람 매장이면 보안 규칙이 update를 막아 permisson-denied가 된다.
+    await fsMod.setDoc(ref, Object.assign({
+      brand, name, updatedAt: new Date().toISOString()
+    }, ownerFields()), { merge: true });
+    state.store = { code, brand, name };
+    DATA.store = state.store;
+    DATA.footnote = DEFAULT_FOOTNOTE;
+    DATA.verifiedThrough = "";
+    STORE_PATH = ["stores", code, "daily"];
+    try { localStorage.setItem("amatda.store", code); } catch(e){}
+    rememberStore(state.store);
+    showOnboard(false); applyStoreUI();
+    obMsg("");
+    setMsg(`매장(${code})을 만들었습니다. [백업 JSON 불러오기]로 매출 자료를 올려 주세요.`, "ok");
+  } catch (e) {
+    console.error(e);
+    const c = String((e && (e.code || e.message)) || e);
+    if (c.includes("permission-denied")) obMsg("이 매장 코드(" + code + ")는 다른 계정이 이미 쓰고 있습니다. 다른 코드를 쓰거나 [새 매장 코드 만들기]를 눌러 주세요.", "err");
+    else obMsg("매장 연결 실패: " + errText(e), "err");
+  }
+}
+
+/* ============================================================
+   init
+   ============================================================ */
+function init(){
+  document.body.classList.add("locked");
+  const fn = $("#footnote"); if (fn) fn.textContent = DATA.footnote;
+  renderAll();
+  $("#shClose").addEventListener("click", closeSheet);
+  $("#scrim").addEventListener("click", closeSheet);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+  $("#gateLogin").addEventListener("click", signIn);
+  $("#authBtn").addEventListener("click", () => state.user ? signOutNow() : signIn());
+  $("#loadBtn").addEventListener("click", () => loadFromFirestore({}));
+  $("#jsonFile").addEventListener("change", (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (f) importJson(f);
+    ev.target.value = "";
+  });
+  $("#importLb").addEventListener("click", (ev) => {
+    if (!state.user || !state.store.code) { ev.preventDefault(); setMsg("로그인하고 매장을 연결한 뒤에 올릴 수 있습니다.", "err"); }
+  });
+  $("#obStart").addEventListener("click", connectStore);
+  $("#obNew").addEventListener("click", () => {
+    const brand = ($("#obBrand").value || "").trim();
+    const name = ($("#obName").value || "").trim();
+    $("#obCode").value = autoCode(brand + name + Date.now());
+    obMsg("새 매장 코드를 만들었습니다. [매장 연결]을 누르세요.", "");
+  });
+  $("#switchBtn").addEventListener("click", async () => {
+    const code = $("#storeSel").value;
+    if (!code) { setMsg("전환할 매장이 없습니다.", "err"); return; }
+    if (code === state.store.code) return;
+    setMsg("매장을 여는 중…");
+    const ok = await openStore(code, {});
+    if (ok) setMsg(`매장(${code})으로 전환했습니다.`, "ok");
+  });
+  $("#addBtn").addEventListener("click", () => {
+    showOnboard(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    $("#obBrand").focus();
+  });
+
+  if (location.protocol === "file:") setMsg("지금은 파일로 연 상태입니다. 구글 로그인은 https 주소(Firebase Hosting)에서만 동작합니다.", "err");
+
+  // 세션 복구 시도 (이전에 로그인한 적 있을 때만)
+  initFirebase().catch((e) => {
+    gateMsg("Firebase를 불러오지 못했습니다: " + errText(e), false);
+  });
+}
+init();
+</script>
+
+</body>
+</html>
