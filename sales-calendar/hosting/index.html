@@ -245,6 +245,14 @@
   select.storeSel{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;
                   font-family:inherit;background:#fff;color:var(--ink);max-width:100%}
   .storenone{font-size:11.5px;color:var(--ink3)}
+
+  /* ---------- 광고 슬롯 (기본 숨김) ---------- */
+  .adslot{margin:14px 0 0;border:1px dashed var(--line);border-radius:14px;background:#fff;
+          padding:12px;position:relative;min-height:70px;display:flex;align-items:center;justify-content:center}
+  .adslot[hidden]{display:none !important}
+  .adslot .adlabel{position:absolute;top:6px;left:9px;font-size:9px;letter-spacing:1.2px;color:var(--ink3);font-weight:800}
+  .adslot .adinner{width:100%;text-align:center;font-size:11.5px;color:var(--ink3);line-height:1.6;padding:8px 0 0}
+  .adslot .adinner b{color:var(--ink2)}
 </style>
 </head>
 <body class="locked">
@@ -323,6 +331,25 @@
     <div class="grid" id="grid"></div>
   </section>
 
+  <!-- =========================================================
+       광고 슬롯 (기본 비활성)
+       켜는 방법 ① 아래 스크립트의 showAdSlot = true
+                 ② 주소에 ?ad=1 붙여서 열기 (예: https://lazysalesman-74609.web.app/?ad=1)
+       넣는 곳: <div id="adSlotInner"> 안에 그대로 붙여 넣으면 됩니다.
+         · 애드센스 : <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-XXXX"
+                        data-ad-slot="0000000000" data-ad-format="auto" data-full-width-responsive="true"></ins>
+                      + <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+         · 카카오 애드핏 : <ins class="kakao_ad_area" style="display:none;" data-ad-unit="DAN-XXXX"
+                        data-ad-width="320" data-ad-height="100"></ins>
+                      + <script src="//t1.daumcdn.net/kas/static/ba.min.js" async></script>
+         · 제휴 배너 : <a href="https://..." target="_blank" rel="noopener sponsored">
+                        <img src="banner.png" alt="..." style="max-width:100%;border-radius:10px"></a>
+       ========================================================= -->
+  <aside class="adslot" id="adSlot" hidden aria-label="광고 영역">
+    <span class="adlabel">AD</span>
+    <div class="adinner" id="adSlotInner">광고 영역 — 애드센스 · 애드핏 · 제휴 배너를 넣는 자리입니다.</div>
+  </aside>
+
   <p class="fn" id="footnote"></p>
 
   <section class="sync" id="syncBox">
@@ -374,6 +401,10 @@ const FB_CONFIG = {
 };
 const FB_VERSION = "10.12.2";
 const DEFAULT_FOOTNOTE = "※ 이동식 단말기·매입반송·카드사별 입금일 차이(삼성 D+1 등)로 일별 입금액은 소폭 차이가 날 수 있으며, 주간 누적 기준으로는 일치합니다.";
+
+/* 광고 슬롯 스위치 — true 로 바꾸면 달력 아래 광고 자리가 항상 보입니다.
+   주소에 ?ad=1 을 붙여도 켜집니다(?ad=0 으로 강제로 끌 수 있음). */
+const showAdSlot = false;
 
 const DATA = {
   store: { code: "", brand: "", name: "" },
@@ -1076,6 +1107,18 @@ async function connectStore(){
 /* ============================================================
    init
    ============================================================ */
+function initAdSlot(){
+  const el = $("#adSlot"); if (!el) return;
+  const q = new URLSearchParams(location.search).get("ad");
+  const on = (q === "1") || (q !== "0" && showAdSlot);
+  el.hidden = !on;
+  document.body.classList.toggle("ad-on", on);
+  const inner = $("#adSlotInner");
+  if (on && inner && !inner.childElementCount && !inner.dataset.filled){
+    inner.innerHTML = '<b>광고 영역</b> — 애드센스 · 애드핏 · 제휴 배너를 넣는 자리입니다.<br>'
+      + 'index.html의 <code>#adSlotInner</code> 안에 광고 코드를 붙여 넣으면 바로 표시됩니다.';
+  }
+}
 function init(){
   document.body.classList.add("locked");
   const fn = $("#footnote"); if (fn) fn.textContent = DATA.footnote;
@@ -1114,6 +1157,8 @@ function init(){
     window.scrollTo({ top: 0, behavior: "smooth" });
     $("#obBrand").focus();
   });
+
+  initAdSlot();
 
   if (location.protocol === "file:") setMsg("지금은 파일로 연 상태입니다. 구글 로그인은 https 주소(Firebase Hosting)에서만 동작합니다.", "err");
 
