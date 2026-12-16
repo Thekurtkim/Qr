@@ -131,7 +131,7 @@
         // qr-attendance-kurt.firebaseapp.com(다른 사이트)이면 signInWithRedirect가 저장해 둔
         // 리디렉션 상태(initial state)를 복귀 후 읽지 못해 "missing initial state" 오류가 난다.
         // 그래서 우리 도메인으로 들어온 경우 authDomain도 같은 호스트로 맞춰 first-party 스토리지를 쓴다.
-        const SAME_ORIGIN_AUTH_HOSTS = ["qr.imkurtkim.com", "imkurtkim.com"];
+        const SAME_ORIGIN_AUTH_HOSTS = ["qr.amatda.app", "qr.imkurtkim.com", "imkurtkim.com"];
         const useSameOriginAuthDomain = SAME_ORIGIN_AUTH_HOSTS.indexOf(location.hostname) !== -1;
 
         const firebaseConfig = {
