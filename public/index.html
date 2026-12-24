@@ -475,7 +475,7 @@
         // 예: "https://script.google.com/macros/s/AKfycb..../exec"
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbX0P22_d0orZlvAiNqzOOw7ONv89KmD2lAhxFiqQLZgKF3ytiRR6gf1RpN-4ETgFXKg/exec";
 
-        const QR_BASE_URL = "https://qr.imkurtkim.com/";
+        const QR_BASE_URL = "https://qr.amatda.app/";
         const KST_OFFSET_MS = 9 * 60 * 60 * 1000;     // KST = UTC+9 (서머타임 없음)
         const DUPLICATE_WINDOW_MS = 5 * 60 * 1000;    // 5분 이내 중복 스캔 무시
         const EARLY_CHECKOUT_CONFIRM_MS = 30 * 60 * 1000;  // 출근 후 30분 이내 재스캔은 퇴근 확인 창을 거친다
@@ -945,7 +945,7 @@
         }
 
         // ──────────────────────────── QR 페이로드 해석 ────────────────────────────
-        // 신형(월간 고정): https://qr.imkurtkim.com/?scan=ATTENDANCE_VALID:<projectId>:<YYYY-MM>
+        // 신형(월간 고정): https://qr.amatda.app/?scan=ATTENDANCE_VALID:<projectId>:<YYYY-MM>
         // 구형(일일):      ATTENDANCE_VALID:<projectId>:<YYYY-MM-DD>  (텍스트 그대로) — 하위 호환으로 계속 인식
         function parseScanPayload(rawText) {
             let text = String(rawText || '').trim();
