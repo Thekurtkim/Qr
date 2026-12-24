@@ -2,125 +2,424 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR 근태관리 시스템</title>
-    <link rel="icon" href="data:,">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f3f5f8">
+    <title>아맞다 출퇴근 QR</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
-        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #fafafa; }
-        .container { text-align: center; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 100%; max-width: 400px; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; font-size: 16px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; margin-top: 10px; }
-        button:disabled { opacity: 0.6; cursor: default; }
-        #btn-login { background-color: #4285F4; color: white; }
-        #btn-logout { background-color: #f44336; color: white; }
-        .hidden { display: none !important; }
-        #profile-img { border-radius: 50%; width: 70px; height: 70px; margin-bottom: 10px; border: 2px solid #4285F4; object-fit: cover; }
-        .badge { display: inline-block; padding: 4px 10px; font-size: 12px; border-radius: 20px; font-weight: bold; color: white; margin-bottom: 15px; }
-        .admin-badge { background-color: #e65100; }
-        .employee-badge { background-color: #1b5e20; }
-        #qr-area { background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        #qr-code img, #qr-code canvas { border: 4px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 100%; height: auto; }
-        #qr-url-text { font-size: 10px; color: #999; word-break: break-all; margin-top: 10px; line-height: 1.4; }
-        /* 관리자 화면: 인쇄용 QR 이미지 저장 버튼 */
-        #btn-save-qr-image { background-color: #37474f; color: #fff; margin-top: 12px; }
-        #btn-save-qr-image:disabled { background-color: #b0bec5; }
-        /* 카메라 화면 레이아웃 스타일 */
-        #reader { width: 100%; max-width: 300px; border: none !important; }
-        #status-message { font-weight: bold; margin-top: 10px; color: #1565c0; min-height: 22px; line-height: 1.5; }
-        #today-label { font-size: 12px; color: #888; margin: 4px 0 0; }
+        :root{
+            --bg:#f3f5f8; --card:#ffffff; --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8;
+            --line:#e6eaf0; --line2:#eef1f5;
+            --sales:#0f172a; --dep:#0b6bcb; --dep-soft:#e8f1fc; --plan:#b45309; --plan-soft:#fdf4e7;
+            --ok:#0f7b53; --hol:#b91c1c;
+            --r:16px; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.05);
+            --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",Roboto,"Noto Sans KR",sans-serif;
+        }
+        *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+        html,body{margin:0;padding:0}
+        body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+             -webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
+        button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;background:none;border:0}
+        a{color:var(--dep)}
+        .hidden{display:none !important}
+
+        /* ---------- 로그인 게이트 (sales.amatda.app 동일 톤) ---------- */
+        .gate{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;
+              overflow-y:auto;background:radial-gradient(1100px 560px at 50% -12%,#e6eefc 0%,#f3f5f8 58%,#f3f5f8 100%)}
+        .gatecard{width:100%;max-width:400px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:20px;
+                  padding:22px 20px 18px;box-shadow:0 12px 44px rgba(15,23,42,.10);text-align:center}
+        .gatecard .gicon{width:60px;height:60px;border-radius:15px;display:block;margin:0 auto 8px;box-shadow:0 6px 16px rgba(11,107,203,.22)}
+        .gatecard .glogo{font-size:11.5px;font-weight:800;letter-spacing:3px;color:var(--ink3)}
+        .gatecard h1{margin:5px 0 3px;font-size:27px;letter-spacing:-1px}
+        .gatecard .gsub{margin:0 0 14px;font-size:13px;font-weight:750;color:var(--ink2);letter-spacing:-.3px;line-height:1.45;word-break:keep-all}
+        .onb{list-style:none;margin:0 0 15px;padding:0;text-align:left;border:1px solid var(--line);border-radius:14px;background:#fbfcfe}
+        .onb li{display:flex;gap:10px;align-items:flex-start;padding:9px 11px}
+        .onb li+li{border-top:1px solid var(--line2)}
+        .onb .n{flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:var(--dep-soft);color:var(--dep);
+                font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+        .onb .tx{min-width:0}
+        .onb .tx b{display:block;font-size:13px;font-weight:800;letter-spacing:-.3px;line-height:1.35;color:var(--ink)}
+        .onb .tx span{display:block;margin-top:2px;font-size:11.5px;color:var(--ink2);line-height:1.5;word-break:keep-all}
+        .gbtn{width:100%;padding:14px 12px;font-size:15px;font-weight:800;border-radius:12px;text-decoration:none;
+              background:var(--ink);color:#fff;border:1px solid var(--ink);box-shadow:0 6px 16px rgba(15,23,42,.16)}
+        .gbtn:active{transform:translateY(1px)}
+        #pending-scan-note{margin-top:11px;font-size:12.5px;font-weight:650;color:#14532d;background:#f0faf5;border:1px solid #cbe8da;
+                           border-radius:10px;padding:9px 11px;text-align:left;line-height:1.5}
+        .gatecard .gstep{margin:14px 0 0;padding:8px 10px;border-radius:10px;background:#f0faf5;border:1px solid #cbe8da;
+                         color:#14532d;font-size:11.5px;font-weight:650;line-height:1.5;word-break:keep-all}
+        .gatecard .gfoot{margin:13px 0 0;font-size:10.5px;color:var(--ink3);line-height:1.6}
+        #login-error{margin-top:12px;background:#fdecea;border:1px solid #f5c6c0;color:#a4262c;font-size:12.5px;line-height:1.55;
+                     padding:11px 13px;border-radius:10px;text-align:left;word-break:keep-all;font-weight:600}
+        #login-error.info{background:#fff8e1;border-color:#ffe082;color:#8a6100}
+
+        /* ---------- 헤더 ---------- */
+        header.top{position:sticky;top:0;z-index:30;background:rgba(243,245,248,.9);backdrop-filter:saturate(160%) blur(10px);
+                   border-bottom:1px solid var(--line)}
+        .topin{max-width:1040px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:8px}
+        .brand{display:flex;align-items:baseline;gap:7px;min-width:0}
+        .brand b{font-size:17px;letter-spacing:-.4px;white-space:nowrap}
+        .brand span{font-size:12px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        @media(max-width:374px){.brand span{display:none}.brand b{font-size:16px}}
+        .top .sp{flex:1}
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:750;
+             padding:10px 14px;border-radius:11px;background:var(--ink);color:#fff;border:1px solid var(--ink);white-space:nowrap}
+        .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+        .btn:disabled{opacity:.5;cursor:default}
+        .btn.sm{padding:9px 13px;font-size:13.5px;border-radius:10px}
+        .badge{display:inline-flex;align-items:center;font-size:11.5px;font-weight:750;padding:5px 10px;border-radius:999px;
+               background:#eef7f2;color:var(--ok);white-space:nowrap}
+        .badge.admin-badge{background:var(--dep-soft);color:var(--dep)}
+        .badge.employee-badge{background:#eef7f2;color:var(--ok)}
+
+        /* ---------- 본문 ---------- */
+        .wrap{max-width:1040px;margin:0 auto;padding:0 14px 40px}
+        .hero{display:flex;align-items:center;gap:10px;padding:14px 2px 2px}
+        #profile-img{width:42px;height:42px;border-radius:50%;border:2px solid #c9dbf3;object-fit:cover;background:var(--dep-soft);flex:0 0 auto}
+        .hero h1{margin:0;font-size:19px;letter-spacing:-.5px;flex:1 1 auto;min-width:0;
+                 white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+        .hero .src{color:var(--ink3);font-size:11.5px;font-weight:600;flex:0 0 auto;white-space:nowrap}
+
         /* 실명 등록 카드 */
-        #name-card { background: #eef4ff; border: 1px solid #c7d8fb; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: left; }
-        #name-card p { margin: 0 0 8px; }
-        #input-real-name { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 16px; border: 1px solid #c7d8fb; border-radius: 6px; background: #fff; }
-        #input-real-name:focus { outline: 2px solid #4285F4; border-color: #4285F4; }
-        #btn-save-name { background-color: #1a73e8; color: #fff; }
-        #name-error { font-size: 12px; color: #d32f2f; margin-top: 6px; min-height: 16px; }
-        /* ── 직원 화면: 오늘 출퇴근 상태 카드 ── */
-        #today-status-card { border: 2px solid #e3e8ef; border-radius: 14px; padding: 18px 14px; text-align: center; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin: 4px 0 14px; }
-        #today-status-card.before { border-color: #ffe0b2; background: #fffbf3; }
-        #today-status-card.in { border-color: #bbdefb; background: #f5fbff; }
-        #today-status-card.done { border-color: #c8e6c9; background: #f4fbf4; }
-        #today-status-card .status-icon { font-size: 38px; line-height: 1.1; }
-        #today-status-card .status-main { font-size: 17px; font-weight: bold; color: #263238; margin-top: 6px; line-height: 1.45; word-break: keep-all; }
-        #today-status-card .status-sub { font-size: 13px; color: #667; margin-top: 6px; line-height: 1.5; word-break: keep-all; }
-        /* ── 직원 화면: 기본 카메라 스캔 안내 ── */
-        #scan-guide { background: #e8f5e9; border: 2px solid #a5d6a7; border-radius: 14px; padding: 16px 14px; margin-bottom: 14px; }
-        #scan-guide .guide-icon { font-size: 36px; line-height: 1.1; display: block; margin-bottom: 4px; }
-        #scan-guide .guide-main { font-size: 18px; font-weight: bold; color: #1b5e20; line-height: 1.5; word-break: keep-all; }
-        #scan-guide .guide-sub { font-size: 12px; color: #4e7a53; margin-top: 8px; line-height: 1.5; word-break: keep-all; }
-        /* 대체용 카메라 링크: 눈에 띄지 않게 맨 아래 작고 연하게 */
-        #btn-scan-start { width: auto; background: none; color: #9aa0a6; font-size: 12px; font-weight: normal; text-decoration: underline; padding: 6px 4px; margin-top: 2px; }
-        #btn-scan-start:disabled { color: #cfd4d8; }
-        /* ── 로그인 화면: 오류·안내 박스 ── */
-        #login-error { margin-top: 16px; background: #fdecea; border: 1px solid #f5c6c0; color: #a4262c; font-size: 13px; line-height: 1.55; padding: 12px 14px; border-radius: 10px; text-align: left; word-break: keep-all; }
-        #login-error.info { background: #fff8e1; border-color: #ffe082; color: #8a6100; }
+        #name-card{background:#fff;border:1px solid #f3dcb3;border-radius:var(--r);padding:16px;margin:14px 0 0;text-align:left;box-shadow:var(--shadow)}
+        #name-card p{margin:0 0 8px}
+        #name-card p:first-child{font-weight:800;color:var(--ink);font-size:15px;letter-spacing:-.3px}
+        #name-card p:nth-child(2){font-size:12.5px;color:var(--ink2);line-height:1.55}
+        #input-real-name{width:100%;box-sizing:border-box;padding:13px 12px;font-size:16px;font-weight:650;color:var(--ink);
+                         border:1.5px solid #cbd5e1;border-radius:11px;background:#fff}
+        #input-real-name:focus{outline:2px solid var(--dep);border-color:var(--dep)}
+        #btn-save-name{display:block;width:100%;margin-top:10px;padding:13px 14px;border-radius:12px;background:var(--ink);
+                       color:#fff;font-size:15px;font-weight:800;border:1px solid var(--ink)}
+        #btn-save-name:disabled{opacity:.5}
+        #name-error{font-size:12px;color:var(--hol);margin-top:6px;min-height:16px;font-weight:650}
+
+        /* 2단 레이아웃 */
+        .maingrid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:12px;align-items:start}
+        .col-main{min-width:0}
+        .col-side{min-width:0}
+        @media(min-width:900px){
+            .maingrid{grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:16px}
+            .col-main{position:sticky;top:64px}
+        }
+
+        /* 관리자: QR 카드 */
+        .qrcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;text-align:center;box-shadow:var(--shadow)}
+        .qrcard .cardtitle{margin:0 0 12px;font-size:15.5px;letter-spacing:-.3px;font-weight:800}
+        #qr-code{display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid var(--line);
+                 border-radius:14px;padding:14px}
+        #qr-code img, #qr-code canvas{width:200px;height:200px;max-width:100%;display:block;border:0;box-shadow:none}
+        #today-label{font-size:12.5px;color:var(--ink2);font-weight:650;margin:12px 0 0;line-height:1.5;word-break:keep-all}
+        #btn-save-qr-image{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:13px;padding:14px 16px;
+                           font-size:15.5px;font-weight:800;letter-spacing:-.2px;border-radius:12px;background:var(--ink);color:#fff;
+                           border:1px solid var(--ink);box-shadow:0 6px 16px rgba(15,23,42,.16)}
+        #btn-save-qr-image:active{transform:translateY(1px)}
+        #btn-save-qr-image:disabled{background:#94a3b8;border-color:#94a3b8;box-shadow:none}
+        .qrhint{margin:11px 0 0;font-size:12px;color:var(--ink2);line-height:1.5;word-break:keep-all}
+        #qr-url-text{font-size:10px;color:var(--ink3);word-break:break-all;margin:8px 0 0;line-height:1.45}
+
+        /* 직원: 오늘 상태 카드 */
+        #today-status-card{border:1.5px solid var(--line);border-radius:var(--r);padding:20px 16px 18px;text-align:center;
+                           background:#fff;box-shadow:var(--shadow)}
+        #today-status-card.before{border-color:#f3dcb3;background:linear-gradient(180deg,#fffdf8,#fff)}
+        #today-status-card.in{border-color:#c9dbf3;background:linear-gradient(180deg,#f5faff,#fff)}
+        #today-status-card.done{border-color:#cbe8da;background:linear-gradient(180deg,#f4fbf8,#fff)}
+        #today-status-card .status-icon{font-size:44px;line-height:1.1}
+        #today-status-card .status-main{font-size:20px;font-weight:850;letter-spacing:-.4px;color:var(--ink);margin-top:8px;line-height:1.4;word-break:keep-all}
+        #today-status-card.before .status-main{color:var(--plan)}
+        #today-status-card.in .status-main{color:var(--dep)}
+        #today-status-card.done .status-main{color:var(--ok)}
+        #today-status-card .status-sub{font-size:13.5px;color:var(--ink2);font-weight:600;margin-top:7px;line-height:1.5;word-break:keep-all}
+
+        /* 직원: 기본 카메라 스캔 안내 */
+        #scan-guide{background:#f0faf5;border:1.5px solid #cbe8da;border-radius:var(--r);padding:18px 14px;margin-top:12px;text-align:center}
+        #scan-guide .guide-icon{font-size:38px;line-height:1.1;display:block;margin-bottom:6px}
+        #scan-guide .guide-main{font-size:18px;font-weight:800;color:#14532d;line-height:1.5;word-break:keep-all;letter-spacing:-.3px}
+        #scan-guide .guide-sub{font-size:12.5px;color:#3f6b53;margin-top:8px;line-height:1.55;word-break:keep-all}
+        /* 대체용 카메라 링크: 눈에 띄지 않게 맨 아래 작고 연하게 (기존 결정 유지) */
+        #btn-scan-start{display:block;width:auto;margin:6px auto 0;background:none;color:var(--ink3);font-size:12.5px;font-weight:600;
+                        text-decoration:underline;padding:8px 6px}
+        #btn-scan-start:disabled{color:#cfd4d8}
+        #scanner-zone{margin-top:12px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:10px;box-shadow:var(--shadow)}
+        #reader{width:100%;max-width:320px;border:none !important;margin:0 auto}
+
+        #status-message{font-weight:750;font-size:14px;margin-top:10px;line-height:1.55;text-align:center;word-break:keep-all}
+        #status-message:empty{display:none}
+        #status-message:not(:empty){background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;box-shadow:var(--shadow)}
+
+        /* KPI (sales .sumcard 스타일) */
+        .sum2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+        .sumcard{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+                 border-radius:14px;padding:10px 13px 11px;box-shadow:var(--shadow);min-width:0}
+        .sumcard .stop{display:flex;align-items:baseline;gap:8px}
+        .sumcard .slb{font-size:12px;font-weight:750;color:var(--ink2);display:flex;align-items:center;gap:5px;flex:0 0 auto;white-space:nowrap}
+        .sumcard .sv{font-size:24px;font-weight:850;letter-spacing:-1.1px;line-height:1.15;margin-top:3px;
+                     font-variant-numeric:tabular-nums;word-break:keep-all;white-space:nowrap}
+        .sumcard .sv small{font-size:13px;font-weight:750;letter-spacing:-.2px;margin-left:1px}
+        .sumcard .ss{font-size:11px;color:var(--ink3);font-weight:650;line-height:1.3;flex:1 1 auto;min-width:0;text-align:right;
+                     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .sumcard.plan{border-color:#f3dcb3;background:linear-gradient(180deg,#fffdf8,#fff)}
+        .sumcard.plan .sv{color:var(--plan)}
+        .sumcard.sales .sv{color:var(--sales)}
+        @media(max-width:374px){.sumcard .sv{font-size:21px}}
+        @media(min-width:900px){.sumcard .sv{font-size:26px}}
+
+        /* 달력 (sales.amatda.app 달력 셀 스타일) */
+        .calhead{display:flex;align-items:center;gap:8px;margin:14px 2px 8px;flex-wrap:wrap}
+        .calhead h2{font-size:15px;margin:0;letter-spacing:-.3px;font-weight:800}
+        .calhead .nav{display:flex;gap:5px}
+        .calhead .nav button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;
+                             font-size:12px;font-weight:750;color:var(--ink2)}
+        .calhead .nav button:hover{background:#f5f8fc;color:var(--ink)}
+        .calhead .nav button.this{border-color:#c9dbf3;color:var(--dep);background:var(--dep-soft)}
+        .calhead .lg{margin-left:auto;display:flex;gap:8px;font-size:10.5px;color:var(--ink2);white-space:nowrap;font-weight:600}
+        .lg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
+        .lg .a i{background:var(--ok)} .lg .c i{background:var(--dep)} .lg .b i{background:var(--plan)}
+        .cal{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+        .dow{display:grid;grid-template-columns:repeat(7,1fr);background:#fafbfc;border-bottom:1px solid var(--line)}
+        .dow div{padding:8px 0;text-align:center;font-size:11px;font-weight:700;color:var(--ink2)}
+        .dow div:first-child{color:var(--hol)} .dow div:last-child{color:var(--dep)}
+        .grid{display:grid;grid-template-columns:repeat(7,1fr)}
+        .cell{position:relative;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);
+              min-height:84px;min-width:0;overflow:hidden;padding:6px 5px 7px;display:flex;flex-direction:column;gap:2px;
+              text-align:left;background:#fff;transition:background .12s}
+        .cell:nth-child(7n){border-right:0}
+        .cell.empty{background:#fbfcfd}
+        .cell.clickable{cursor:pointer}
+        .cell.clickable:active{background:#f7f9fc}
+        .cell .dn{display:flex;align-items:center;gap:3px;font-size:12.5px;font-weight:800;letter-spacing:-.3px;padding-right:28px;line-height:1.15}
+        .cell .dn .wd{font-size:9.5px;font-weight:600;color:var(--ink3)}
+        .cell.sun .dn{color:var(--hol)} .cell.sat .dn{color:var(--dep)}
+        .cell .tag{position:absolute;top:5px;right:4px;font-size:9px;font-weight:750;padding:1px 4px;border-radius:5px;
+                   background:var(--dep-soft);color:var(--dep);white-space:nowrap}
+        .cell .row{display:flex;align-items:baseline;gap:3px;min-width:0;overflow:hidden}
+        .cell .k{display:none;font-size:9px;color:var(--ink3);font-weight:700;flex:0 0 auto;letter-spacing:-.2px}
+        .cell .n{font-size:11.5px;font-weight:750;letter-spacing:-.5px;font-variant-numeric:tabular-nums;
+                 white-space:nowrap;overflow:hidden;text-overflow:clip;line-height:1.35}
+        .cell .row.in .n{color:var(--dep)}
+        .cell .row.out .n{color:var(--ink)}
+        .cell .row.hrs .n{color:var(--ok)}
+        .cell .row.hrs.open .n{color:var(--plan)}
+        .cell .row.none .n{color:var(--ink3);font-weight:650}
+        .cell .tx-min{display:inline} .cell .tx-full{display:none}
+        .cell.today{box-shadow:inset 0 0 0 2px var(--dep);z-index:1}
+        .cell.future{background:#fcfdfe}
+        .cell.future .n{color:#94a3b8}
+        @media(max-width:699px){
+            .cell{min-height:92px;padding:7px 4px 8px;gap:3px}
+            .cell .dn{font-size:14.5px;font-weight:850;padding-right:26px}
+            .cell .dn .wd{font-size:10px}
+            .cell .n{font-size:11px;font-weight:800;letter-spacing:-.6px;line-height:1.3}
+            .cell .row.hrs.open .n{font-size:10px;letter-spacing:-.7px}
+            .cell .tag{font-size:9.5px;top:4px;right:3px;padding:1px 4px}
+            .dow div{font-size:11.5px;padding:7px 0}
+        }
+        /* 700~899px: 한 줄 전체 폭 달력 → 라벨+전체 표기 */
+        @media(min-width:700px) and (max-width:899px){
+            .cell{min-height:98px;padding:7px 8px 8px}
+            .cell .dn{font-size:13.5px}
+            .cell .n{font-size:13px}
+            .cell .k{display:inline;font-size:9.5px}
+            .cell .tx-min{display:none} .cell .tx-full{display:inline}
+        }
+        /* 900px↑: 왼쪽 카드 + 오른쪽 달력 2단(칸 폭 ~85px) → 짧은 표기 */
+        @media(min-width:900px){
+            .cell{min-height:96px;padding:7px 8px 8px}
+            .cell .dn{font-size:13.5px}
+            .cell .n{font-size:12px}
+            .cell .row.hrs.open .n{font-size:11px}
+        }
+        .calnote{margin:9px 2px 0;font-size:11.5px;color:var(--ink2);line-height:1.5}
+
+        /* 상세 시트 (sales.amatda.app 모달/시트 스타일) */
+        .scrim{position:fixed;inset:0;background:rgba(15,23,42,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:40}
+        .scrim.on{opacity:1;pointer-events:auto}
+        .sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-radius:20px 20px 0 0;
+               max-height:80vh;max-height:calc(100dvh - 72px - env(safe-area-inset-top, 0px));display:flex;flex-direction:column;
+               transform:translateY(102%);transition:transform .24s cubic-bezier(.22,.7,.2,1),visibility 0s linear .24s;
+               box-shadow:0 -8px 40px rgba(15,23,42,.18);pointer-events:none;visibility:hidden}
+        .sheet.on{transform:translateY(0);pointer-events:auto;visibility:visible;transition:transform .24s cubic-bezier(.22,.7,.2,1),visibility 0s}
+        @media(min-width:760px){
+            .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.98);opacity:0;
+                   width:640px;max-height:86vh;border-radius:18px;transition:transform .2s,opacity .2s}
+            .sheet.on{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+        }
+        .sh-head{padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px;flex:0 0 auto}
+        .sh-head .t{flex:1;min-width:0}
+        .sh-head h3{margin:0;font-size:16px;letter-spacing:-.4px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+        .sh-head h3 .wd{font-size:12px;color:var(--ink3);font-weight:650}
+        .sh-head p{margin:3px 0 0;font-size:11.5px;color:var(--ink2)}
+        .sh-close{width:34px;height:34px;border-radius:50%;background:#f1f5f9;color:var(--ink2);font-size:16px;
+                  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+        .sh-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+                 -webkit-overflow-scrolling:touch;padding:14px 16px calc(26px + env(safe-area-inset-bottom, 0px))}
+        .duo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+        .duo .box{border:1px solid var(--line);border-radius:13px;padding:11px 12px;min-width:0}
+        .duo .box.hl{background:var(--dep-soft);border-color:#c9dbf3}
+        .duo .lb{font-size:11px;color:var(--ink2);font-weight:650}
+        .duo .v{font-size:19px;font-weight:800;letter-spacing:-.6px;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+        .duo .box.hl .v{color:var(--dep)}
+        .duo .s{font-size:10.5px;color:var(--ink3);margin-top:2px}
+        .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+        .mini > div{background:#fafbfc;border:1px solid var(--line2);border-radius:10px;padding:7px 8px;min-width:0}
+        .mini > div > div{background:none;border:0;border-radius:0;padding:0}
+        .mini .lb{font-size:10px;color:var(--ink3);font-weight:600}
+        .mini .v{font-size:12.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+        h4.sec{font-size:12px;margin:18px 0 8px;color:var(--ink);letter-spacing:-.2px;display:flex;align-items:center;gap:6px}
+        h4.sec .cnt{font-size:10.5px;color:var(--ink3);font-weight:600}
+        .tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+        .tr{display:grid;grid-template-columns:1.25fr .9fr .8fr .95fr;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line2);
+            align-items:start;font-variant-numeric:tabular-nums}
+        .tr:last-child{border-bottom:0}
+        .tr.h{background:#fafbfc;font-size:10px;font-weight:700;color:var(--ink3);padding:6px 10px}
+        .tr .c1{font-size:12.5px;font-weight:700;letter-spacing:-.2px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .tr .num{font-size:12px;text-align:right;white-space:nowrap}
+        .tr .num.em{font-weight:800;color:var(--dep)}
+        .daytbl .tr{grid-template-columns:1.3fr .75fr .85fr 1fr}
+        .sub2{font-size:10.5px;color:var(--ink2);margin:8px 1px 0;line-height:1.5}
+        .emptybox{text-align:center;color:var(--ink2);font-size:12.5px;padding:26px 10px;border:1px dashed var(--line);
+                  border-radius:12px;background:#fbfcfd}
+        footer.ft{max-width:1040px;margin:22px auto 0;padding:0 16px;font-size:10.5px;color:var(--ink3);line-height:1.6}
     </style>
 </head>
 <body>
 
-    <div class="container">
-        <div id="logout-state">
-            <h2>QR 근태관리 시스템</h2>
-            <p style="color:#666; font-size:14px; margin-bottom:30px;">구글 계정으로 로그인을 진행해 주세요.</p>
-            <button id="btn-login">Google 계정으로 로그인</button>
-            <div id="pending-scan-note" class="hidden" style="font-size:12px; color:#2e7d32; margin-top:14px;">
+    <!-- 로그인 전 게이트 (sales.amatda.app 스타일) -->
+    <div id="logout-state" class="gate">
+        <div class="gatecard">
+            <img class="gicon" src="/favicon.png" alt="아맞다">
+            <div class="glogo">AMATDA QR</div>
+            <h1>아맞다 출퇴근</h1>
+            <p class="gsub">매장 QR로 출근·퇴근을 기록하는 근태 달력</p>
+            <ul class="onb" aria-label="핵심 기능 3가지">
+                <li><span class="n" aria-hidden="true">1</span><span class="tx"><b>매장 QR 찍고 바로 출근</b><span>휴대폰 기본 카메라로 매장 QR을 찍으면 출근·퇴근이 자동으로 기록됩니다</span></span></li>
+                <li><span class="n" aria-hidden="true">2</span><span class="tx"><b>이번 달 출퇴근 달력</b><span>일한 날과 출퇴근 시각·근무 시간을 달력으로 한눈에 확인합니다</span></span></li>
+                <li><span class="n" aria-hidden="true">3</span><span class="tx"><b>관리자 월간 QR</b><span>관리자는 한 달 내내 쓰는 QR 한 장을 인쇄해 거치할 수 있습니다</span></span></li>
+            </ul>
+            <button id="btn-login" class="gbtn">Google 계정으로 로그인</button>
+            <div id="pending-scan-note" class="hidden">
                 📷 스캔한 QR을 확인했습니다. 로그인하면 출퇴근 처리가 바로 진행됩니다.
             </div>
             <div id="login-error" class="hidden"></div>
+            <p class="gstep">매장 앞 QR을 폰 기본 카메라로 찍고, 화면에 뜬 링크를 누르면 로그인 후 바로 출근·퇴근이 처리됩니다.</p>
+            <p class="gfoot">로그인 전에는 어떤 근태 기록도 내려받지 않습니다.<br>허용된 계정으로만 열립니다.</p>
         </div>
+    </div>
 
-        <div id="login-state" class="hidden">
-            <img id="profile-img" src="" alt="프로필">
-            <h3 id="user-name" style="margin:5px 0;">사용자 이름</h3>
-            <div id="user-role" class="badge">권한 확인 중...</div>
+    <!-- 로그인 후 화면 -->
+    <div id="login-state" class="hidden">
+        <header class="top">
+            <div class="topin">
+                <div class="brand"><b>아맞다</b><span>출퇴근 QR</span></div>
+                <div class="sp"></div>
+                <span id="user-role" class="badge">권한 확인 중...</span>
+                <button id="btn-logout" class="btn ghost sm">로그아웃</button>
+            </div>
+        </header>
+
+        <div class="wrap">
+            <section class="hero">
+                <img id="profile-img" src="" alt="프로필">
+                <h1 id="user-name">사용자 이름</h1>
+                <div class="src" id="today-date-label"></div>
+            </section>
 
             <div id="name-card" class="hidden">
-                <p style="font-weight: bold; color: #1a3f80; font-size: 15px;">✏️ 실명 등록 (최초 1회)</p>
-                <p style="font-size: 13px; color: #555;">근태 기록에 사용할 <b>실제 이름</b>을 입력해 주세요.<br>구글 계정 이름이 닉네임·영문이어도 근태부에는 실명으로 남습니다.</p>
+                <p>✏️ 실명 등록 (최초 1회)</p>
+                <p>근태 기록에 사용할 <b>실제 이름</b>을 입력해 주세요.<br>구글 계정 이름이 닉네임·영문이어도 근태부에는 실명으로 남습니다.</p>
                 <input id="input-real-name" type="text" placeholder="예: 김용제" maxlength="20" autocomplete="name">
                 <button id="btn-save-name">이름(실명) 입력 후 저장</button>
                 <div id="name-error"></div>
             </div>
 
             <div id="qr-area">
-                <div id="admin-view" class="hidden">
-                    <p style="font-weight: bold; color: #333; margin-top: 0;">출근 등록용 QR 코드</p>
-                    <div id="qr-code"></div>
-                    <p id="today-label"></p>
-                    <button id="btn-save-qr-image">🖨️ 인쇄용 QR 이미지 저장</button>
-                    <p style="font-size: 12px; color: #888; margin-top: 10px;">직원들이 폰 카메라나 앱 스캐너로 찍을 수 있도록 거치해 주세요.</p>
-                    <p id="qr-url-text"></p>
+                <div class="maingrid">
+                    <div class="col-main">
+                        <div id="admin-view" class="hidden">
+                            <section class="qrcard">
+                                <h2 class="cardtitle">📱 출근 등록용 QR 코드</h2>
+                                <div id="qr-code"></div>
+                                <p id="today-label"></p>
+                                <button id="btn-save-qr-image">🖨️ 인쇄용 QR 이미지 저장</button>
+                                <p class="qrhint">직원들이 폰 카메라나 앱 스캐너로 찍을 수 있도록 거치해 주세요.</p>
+                                <p id="qr-url-text"></p>
+                            </section>
+                        </div>
+
+                        <div id="employee-view" class="hidden">
+                            <div id="today-status-card" class="before">
+                                <div id="today-status-icon" class="status-icon">🕒</div>
+                                <div id="today-status-main" class="status-main">오늘 출근 전입니다</div>
+                                <div id="today-status-sub" class="status-sub">매장 QR을 기본 카메라로 찍어주세요</div>
+                            </div>
+
+                            <div id="scan-guide">
+                                <span class="guide-icon">📷</span>
+                                <div class="guide-main">매장 앞 QR 코드를<br>휴대폰 기본 카메라로 찍으면<br>출근·퇴근이 바로 처리됩니다.</div>
+                                <div class="guide-sub">카메라를 켜고 QR에 비추면 화면에 뜨는 안내 링크를 눌러 주세요.</div>
+                            </div>
+
+                            <div id="scanner-zone" class="hidden">
+                                <div id="reader"></div>
+                            </div>
+
+                            <button id="btn-scan-start">카메라 직접 열기 (대체용)</button>
+                        </div>
+
+                        <div id="status-message"></div>
+                    </div>
+
+                    <div class="col-side">
+                        <section class="sum2" id="calKpis" aria-label="근무 요약">
+                            <div class="sumcard sales">
+                                <div class="stop"><span class="slb" id="kpi1Label">⏱️ 이번 달 근무</span><span class="ss" id="kpi1Sub"></span></div>
+                                <div class="sv" id="kpi1Value">—</div>
+                            </div>
+                            <div class="sumcard plan">
+                                <div class="stop"><span class="slb" id="kpi2Label">📅 출근한 날</span><span class="ss" id="kpi2Sub"></span></div>
+                                <div class="sv" id="kpi2Value">—</div>
+                            </div>
+                        </section>
+
+                        <div class="calhead">
+                            <div class="nav">
+                                <button id="calPrev" type="button" aria-label="이전달">‹ 이전달</button>
+                                <button id="calThis" type="button" class="this">이번달</button>
+                                <button id="calNext" type="button" aria-label="다음달">다음달 ›</button>
+                            </div>
+                            <h2 id="calTitle">—</h2>
+                            <div class="lg"><span class="c"><i></i>출근</span><span class="a"><i></i>근무 완료</span><span class="b"><i></i>근무 중</span></div>
+                        </div>
+
+                        <div class="cal">
+                            <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+                            <div class="grid" id="calGrid"></div>
+                        </div>
+                        <p class="calnote" id="calFoot"></p>
+                    </div>
                 </div>
-
-                <div id="employee-view" class="hidden">
-                    <div id="today-status-card" class="before">
-                        <div id="today-status-icon" class="status-icon">🕒</div>
-                        <div id="today-status-main" class="status-main">오늘 출근 전입니다</div>
-                        <div id="today-status-sub" class="status-sub">매장 QR을 기본 카메라로 찍어주세요</div>
-                    </div>
-
-                    <div id="scan-guide">
-                        <span class="guide-icon">📷</span>
-                        <div class="guide-main">매장 앞 QR 코드를<br>휴대폰 기본 카메라로 찍으면<br>출근·퇴근이 바로 처리됩니다.</div>
-                        <div class="guide-sub">카메라를 켜고 QR에 비추면 화면에 뜨는 안내 링크를 눌러 주세요.</div>
-                    </div>
-
-                    <div id="scanner-zone" class="hidden">
-                        <div id="reader"></div>
-                    </div>
-
-                    <button id="btn-scan-start">카메라 직접 열기 (대체용)</button>
-                </div>
-
-                <div id="status-message"></div>
             </div>
-
-            <button id="btn-logout">로그아웃</button>
         </div>
+
+        <footer class="ft">아맞다 출퇴근 QR · qr.amatda.app</footer>
     </div>
 
-    <script type="module">
+    <!-- 날짜 상세 시트 -->
+    <div class="scrim" id="dayScrim"></div>
+    <aside class="sheet" id="daySheet" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="daySheetTitle">
+        <div class="sh-head">
+            <div class="t">
+                <h3 id="daySheetTitle">—</h3>
+                <p id="daySheetSub"></p>
+            </div>
+            <button class="sh-close" id="daySheetClose" type="button" aria-label="닫기">✕</button>
+        </div>
+        <div class="sh-body" id="daySheetBody"></div>
+    </aside>
+
+<script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, collection, addDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -197,6 +496,373 @@
         let processing = false;          // 중복 처리 방지
         let renderedQrMonthKey = null;   // 관리자 QR이 만들어진 달(KST, YYYY-MM)
         let monthWatcherTimer = null;
+
+        // ──────────────────────────── 출퇴근 달력 (월별) ────────────────────────────
+        // 직원: 본인 uid 기록으로 '내 출퇴근 달력', 관리자: 전 직원 기록으로 '직원 출퇴근 현황'을 그린다.
+        // 표시 값은 모두 Firestore attendance 문서에서 계산한다(가짜 값 없음).
+        const calGridEl = document.getElementById('calGrid');
+        const calTitleEl = document.getElementById('calTitle');
+        const calPrevBtn = document.getElementById('calPrev');
+        const calNextBtn = document.getElementById('calNext');
+        const calThisBtn = document.getElementById('calThis');
+        const calFootEl = document.getElementById('calFoot');
+        const kpi1LabelEl = document.getElementById('kpi1Label');
+        const kpi1SubEl = document.getElementById('kpi1Sub');
+        const kpi1ValueEl = document.getElementById('kpi1Value');
+        const kpi2LabelEl = document.getElementById('kpi2Label');
+        const kpi2SubEl = document.getElementById('kpi2Sub');
+        const kpi2ValueEl = document.getElementById('kpi2Value');
+        const dayScrimEl = document.getElementById('dayScrim');
+        const daySheetEl = document.getElementById('daySheet');
+        const daySheetTitleEl = document.getElementById('daySheetTitle');
+        const daySheetSubEl = document.getElementById('daySheetSub');
+        const daySheetBodyEl = document.getElementById('daySheetBody');
+        const daySheetCloseEl = document.getElementById('daySheetClose');
+        const todayDateLabelEl = document.getElementById('today-date-label');
+
+        const calendarState = {
+            role: null,
+            year: 0,
+            month: 0,          // 0-based (0 = 1월)
+            myAll: null,       // 직원: 본인 전체 근태 캐시
+            records: [],       // 지금 달에 표시할 레코드
+            adminCache: {},    // 관리자: 'YYYY-MM' -> 그 달 레코드
+            token: 0
+        };
+
+        function escHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function pad2(n) { return String(n).padStart(2, '0'); }
+        function calMonthKey(year, month) { return `${year}-${pad2(month + 1)}`; }
+        function hhmmOf(date) { return date ? getKstParts(date).time.slice(0, 5) : ''; }
+
+        // 근무 분 → "9시간 30분" / "9시간" / "45분"
+        function fmtWorkFull(min) {
+            min = Math.max(0, Math.round(min || 0));
+            const h = Math.floor(min / 60), m = min % 60;
+            if (h && m) return `${h}시간 ${m}분`;
+            if (h) return `${h}시간`;
+            return `${m}분`;
+        }
+        // 셀 모바일용 짧은 표기: 60분 미만은 분, 이상은 소수 1자리 시간
+        function fmtWorkShort(min) {
+            min = Math.max(0, Math.round(min || 0));
+            if (min < 60) return `${min}분`;
+            return `${Math.round(min / 6) / 10}시간`;
+        }
+        // KPI 큰 숫자: 숫자는 크게, 단위는 작게
+        function kpiHoursHtml(min) {
+            min = Math.max(0, Math.round(min || 0));
+            const h = Math.floor(min / 60), m = min % 60;
+            if (!min) return `0<small>시간</small>`;
+            if (h && m) return `${h}<small>시간</small> ${m}<small>분</small>`;
+            if (h) return `${h}<small>시간</small>`;
+            return `${m}<small>분</small>`;
+        }
+
+        // 하루치 레코드를 uid(사람)별로 묶어 출근(가장 이른)·퇴근(가장 늦은)·근무 분을 계산한다.
+        function daySummariesByUid(records) {
+            const map = {};
+            (records || []).forEach(r => {
+                const key = r.uid || '(unknown)';
+                const g = map[key] || (map[key] = { uid: key, name: '', checkIn: null, checkOut: null, outMinutes: null });
+                if (!g.name) g.name = (r.name || '').trim() || (r.googleName || '').trim() || r.email || '(이름 없음)';
+                const t = recordTime(r);
+                if (r.type === '출근') {
+                    if (!g.checkIn || (t && t.getTime() < g.checkIn.getTime())) g.checkIn = t || g.checkIn;
+                } else if (r.type === '퇴근') {
+                    if (!g.checkOut || (t && t.getTime() > g.checkOut.getTime())) {
+                        g.checkOut = t || g.checkOut;
+                        g.outMinutes = (typeof r.workMinutes === 'number') ? r.workMinutes : null;
+                    }
+                }
+            });
+            Object.values(map).forEach(g => {
+                if (g.checkOut) {
+                    if (g.outMinutes == null && g.checkIn) {
+                        g.outMinutes = Math.max(0, Math.round((g.checkOut.getTime() - g.checkIn.getTime()) / 60000));
+                    }
+                    g.minutes = g.outMinutes || 0;
+                    g.open = false;
+                } else {
+                    g.minutes = 0;
+                    g.open = !!g.checkIn;
+                }
+            });
+            return map;
+        }
+
+        function recordsInCalMonth(records, year, month) {
+            const prefix = calMonthKey(year, month);
+            return (records || []).filter(r => (recordDateKey(r) || '').slice(0, 7) === prefix);
+        }
+
+        async function loadCalendarRecords() {
+            if (!currentUserData) return [];
+            const year = calendarState.year, month = calendarState.month;
+            if (calendarState.role === 'admin') {
+                const mk = calMonthKey(year, month);
+                if (calendarState.adminCache[mk]) return calendarState.adminCache[mk];
+                // dateKey 단일 필드 범위 조회 → 복합 인덱스 불필요. 달 경계는 클라이언트에서 거른다.
+                const snap = await getDocs(query(collection(db, "attendance"), where("dateKey", ">=", `${mk}-01`)));
+                const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .filter(r => (recordDateKey(r) || '').slice(0, 7) === mk)
+                    .sort((a, b) => (recordTime(a)?.getTime() || 0) - (recordTime(b)?.getTime() || 0));
+                calendarState.adminCache[mk] = list;
+                return list;
+            }
+            // 직원: 본인 uid 전체 조회 (refreshTodayStatus·processAttendance와 같은 쿼리)
+            if (!calendarState.myAll) {
+                const snap = await getDocs(query(collection(db, "attendance"), where("uid", "==", currentUserData.uid)));
+                calendarState.myAll = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            }
+            return recordsInCalMonth(calendarState.myAll, year, month);
+        }
+
+        function renderCalendar() {
+            const role = calendarState.role;
+            const year = calendarState.year, month = calendarState.month;
+            const mk = calMonthKey(year, month);
+            const nowK = getKstParts();
+            const todayKey = nowK.dateKey;
+            const isThisMonth = mk === todayKey.slice(0, 7);
+
+            calTitleEl.textContent = `${year}년 ${month + 1}월`;
+            calThisBtn.classList.toggle('this', isThisMonth);
+
+            const byDay = {};
+            (calendarState.records || []).forEach(r => {
+                const k = recordDateKey(r);
+                if (!k || k.slice(0, 7) !== mk) return;
+                (byDay[k] = byDay[k] || []).push(r);
+            });
+
+            const firstDow = new Date(Date.UTC(year, month, 1)).getUTCDay();
+            const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+            let html = '';
+            for (let i = 0; i < firstDow; i++) html += '<div class="cell empty" aria-hidden="true"></div>';
+
+            let monthTotalMin = 0;     // 이 달 총 근무(분)
+            let monthDays = 0;         // 직원: 출근한 날 수 / 관리자: 출근 있는 날 수
+            let monthPersonDays = 0;   // 관리자: 출근 인원-일 합
+            const monthStaff = new Set();
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = `${mk}-${pad2(d)}`;
+                const dow = new Date(Date.UTC(year, month, d)).getUTCDay();
+                const recs = byDay[dateKey] || [];
+                const isToday = dateKey === todayKey;
+                const isFuture = dateKey > todayKey;
+                const cls = ['cell', 'clickable'];
+                if (dow === 0) cls.push('sun');
+                if (dow === 6) cls.push('sat');
+                if (isToday) cls.push('today');
+                if (isFuture) cls.push('future');
+
+                let inner = `<div class="dn">${d}<span class="wd">${WEEKDAYS[dow]}</span></div>`;
+                if (isToday) inner += `<span class="tag">오늘</span>`;
+
+                if (role === 'admin') {
+                    const groups = recs.length ? Object.values(daySummariesByUid(recs)) : [];
+                    const totalMin = groups.reduce((s, g) => s + (g.minutes || 0), 0);
+                    const openCount = groups.filter(g => g.open).length;
+                    if (groups.length) {
+                        monthTotalMin += totalMin;
+                        monthDays += 1;
+                        monthPersonDays += groups.length;
+                        groups.forEach(g => monthStaff.add(g.uid));
+                        inner += `<div class="row in"><span class="k">출근</span><span class="n">${groups.length}명</span></div>`;
+                        if (totalMin > 0) inner += `<div class="row hrs"><span class="k">근무</span><span class="n"><span class="tx-min">${fmtWorkShort(totalMin)}</span><span class="tx-full">${fmtWorkFull(totalMin)}</span></span></div>`;
+                        if (openCount > 0) inner += `<div class="row hrs open"><span class="k">근무중</span><span class="n"><span class="tx-min">근무중 ${openCount}명</span><span class="tx-full">${openCount}명</span></span></div>`;
+                    }
+                } else {
+                    const groups = recs.length ? Object.values(daySummariesByUid(recs)) : [];
+                    const g = groups[0] || null;
+                    if (g) {
+                        monthTotalMin += g.minutes || 0;
+                        if (g.checkIn) { monthDays += 1; monthPersonDays += 1; monthStaff.add(g.uid); }
+                        if (g.checkIn) inner += `<div class="row in"><span class="k">출근</span><span class="n">${hhmmOf(g.checkIn)}</span></div>`;
+                        if (g.checkOut) {
+                            inner += `<div class="row out"><span class="k">퇴근</span><span class="n">${hhmmOf(g.checkOut)}</span></div>`;
+                            inner += `<div class="row hrs"><span class="k">근무</span><span class="n"><span class="tx-min">${fmtWorkShort(g.minutes)}</span><span class="tx-full">${fmtWorkFull(g.minutes)}</span></span></div>`;
+                        } else if (g.open) {
+                            inner += `<div class="row hrs open"><span class="n">근무 중</span></div>`;
+                        }
+                    }
+                }
+                html += `<button type="button" class="${cls.join(' ')}" data-date="${dateKey}" aria-label="${month + 1}월 ${d}일 상세 보기">${inner}</button>`;
+            }
+            const trail = (7 - ((firstDow + daysInMonth) % 7)) % 7;
+            for (let i = 0; i < trail; i++) html += '<div class="cell empty" aria-hidden="true"></div>';
+            calGridEl.innerHTML = html;
+
+            if (role === 'admin') {
+                kpi1LabelEl.textContent = '⏱️ ' + (isThisMonth ? '이번 달 총 근무' : `${month + 1}월 총 근무`);
+                kpi1SubEl.textContent = `${month + 1}월`;
+                kpi1ValueEl.innerHTML = kpiHoursHtml(monthTotalMin);
+                kpi2LabelEl.textContent = '📅 출근 인원';
+                kpi2SubEl.textContent = monthDays ? `연인원 ${monthPersonDays}명` : '기록 없음';
+                kpi2ValueEl.innerHTML = `${monthStaff.size}<small>명</small>`;
+                calFootEl.textContent = '날짜를 누르면 그날 직원별 출근·퇴근 기록이 열립니다. (기준: 한국 시간 KST)';
+            } else {
+                kpi1LabelEl.textContent = '⏱️ ' + (isThisMonth ? '이번 달 근무' : `${month + 1}월 근무`);
+                kpi1SubEl.textContent = `${month + 1}월`;
+                kpi1ValueEl.innerHTML = kpiHoursHtml(monthTotalMin);
+                kpi2LabelEl.textContent = '📅 출근한 날';
+                kpi2SubEl.textContent = isThisMonth ? '이번 달' : `${month + 1}월`;
+                kpi2ValueEl.innerHTML = `${monthDays}<small>일</small>`;
+                calFootEl.textContent = '출근·퇴근 시각은 한국 시간(KST) 기준입니다. 날짜를 누르면 그날 상세가 열립니다.';
+            }
+        }
+
+        function openDaySheet(dateKey) {
+            if (!dateKey) return;
+            const recs = (calendarState.records || []).filter(r => recordDateKey(r) === dateKey);
+            const parts = dateKey.split('-').map(Number);
+            const dow = WEEKDAYS[new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay()];
+            const isToday = dateKey === getKstDateKey();
+            daySheetTitleEl.innerHTML = `${parts[1]}월 ${parts[2]}일 <span class="wd">${dow}</span>` + (isToday ? ' <span class="badge">오늘</span>' : '');
+
+            const groups = recs.length ? Object.values(daySummariesByUid(recs)) : [];
+
+            if (calendarState.role === 'admin') {
+                if (!groups.length) {
+                    daySheetSubEl.textContent = '출근 기록이 없습니다';
+                    daySheetBodyEl.innerHTML = '<div class="emptybox">이 날은 출근 기록이 없습니다.</div>';
+                } else {
+                    const totalMin = groups.reduce((s, g) => s + (g.minutes || 0), 0);
+                    const openCount = groups.filter(g => g.open).length;
+                    daySheetSubEl.textContent = `출근 ${groups.length}명 · 총 근무 ${fmtWorkFull(totalMin)}` + (openCount ? ` · 근무 중 ${openCount}명` : '');
+                    const rows = groups.map(g => `
+                        <div class="tr">
+                            <div class="c1">${escHtml(g.name)}</div>
+                            <div class="num">${g.checkIn ? hhmmOf(g.checkIn) : '—'}</div>
+                            <div class="num">${g.checkOut ? hhmmOf(g.checkOut) : (g.open ? '근무 중' : '—')}</div>
+                            <div class="num em">${g.checkOut ? fmtWorkFull(g.minutes) : '—'}</div>
+                        </div>`).join('');
+                    daySheetBodyEl.innerHTML = `
+                        <div class="duo">
+                            <div class="box hl"><div class="lb">출근 인원</div><div class="v">${groups.length}명</div><div class="s">${openCount ? '근무 중 ' + openCount + '명' : '모두 퇴근 완료'}</div></div>
+                            <div class="box"><div class="lb">총 근무 시간</div><div class="v">${fmtWorkFull(totalMin)}</div><div class="s">퇴근 완료 기록 기준</div></div>
+                        </div>
+                        <h4 class="sec">직원별 출퇴근 <span class="cnt">${groups.length}명</span></h4>
+                        <div class="tbl daytbl">
+                            <div class="tr h"><div class="c1">직원</div><div class="num">출근</div><div class="num">퇴근</div><div class="num">근무</div></div>
+                            ${rows}
+                        </div>
+                        <p class="sub2">출근·퇴근 시각은 한국 시간(KST) 기준입니다. 기록 정정은 관리자 시트 원본에서 합니다.</p>`;
+                }
+            } else {
+                const g = groups[0] || null;
+                if (!g) {
+                    daySheetSubEl.textContent = '출근 기록이 없습니다';
+                    daySheetBodyEl.innerHTML = '<div class="emptybox">이 날은 출근 기록이 없습니다.</div>';
+                } else {
+                    const inStr = g.checkIn ? hhmmOf(g.checkIn) : '—';
+                    const outStr = g.checkOut ? hhmmOf(g.checkOut) : (g.open ? '근무 중' : '—');
+                    const outNote = g.checkOut ? '퇴근 기록' : (g.open ? (isToday ? '아직 퇴근 전' : '퇴근 기록 없음') : '기록 없음');
+                    const workStr = g.checkOut ? fmtWorkFull(g.minutes) : (g.open ? '근무 중' : '—');
+                    daySheetSubEl.textContent = g.checkIn
+                        ? `출근 ${inStr} · ${g.checkOut ? '퇴근 ' + outStr : (g.open ? '근무 중' : '퇴근 기록 없음')}` + (g.checkOut ? ` · 총 ${fmtWorkFull(g.minutes)}` : '')
+                        : '출근 기록이 없습니다';
+                    daySheetBodyEl.innerHTML = `
+                        <div class="duo">
+                            <div class="box hl"><div class="lb">출근</div><div class="v">${inStr}</div><div class="s">${g.checkIn ? '출근 기록' : '기록 없음'}</div></div>
+                            <div class="box"><div class="lb">퇴근</div><div class="v">${outStr}</div><div class="s">${outNote}</div></div>
+                        </div>
+                        <div class="mini">
+                            <div><div class="lb">근무 시간</div><div class="v">${workStr}</div></div>
+                            <div><div class="lb">기록 건수</div><div class="v">${recs.length}건</div></div>
+                            <div><div class="lb">근무 날짜</div><div class="v">${parts[1]}/${parts[2]} (${dow})</div></div>
+                        </div>
+                        <p class="sub2">출근·퇴근 시각은 한국 시간(KST) 기준입니다. 근태 기록은 앱에서 수정·삭제할 수 없으며, 정정이 필요하면 관리자에게 문의하세요.</p>`;
+                }
+            }
+            dayScrimEl.classList.add('on');
+            daySheetEl.classList.add('on');
+            daySheetEl.setAttribute('aria-hidden', 'false');
+        }
+
+        function closeDaySheet() {
+            dayScrimEl.classList.remove('on');
+            daySheetEl.classList.remove('on');
+            daySheetEl.setAttribute('aria-hidden', 'true');
+        }
+
+        daySheetCloseEl.addEventListener('click', closeDaySheet);
+        dayScrimEl.addEventListener('click', closeDaySheet);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDaySheet(); });
+        calGridEl.addEventListener('click', (e) => {
+            const cell = e.target.closest('.cell.clickable');
+            if (cell) openDaySheet(cell.getAttribute('data-date'));
+        });
+
+        async function renderCalendarForState() {
+            if (!calendarState.role) return;
+            const token = ++calendarState.token;
+            calFootEl.textContent = '불러오는 중…';
+            try {
+                const records = await loadCalendarRecords();
+                if (token !== calendarState.token) return;
+                calendarState.records = records;
+                renderCalendar();
+            } catch (e) {
+                console.warn('출퇴근 달력 조회 실패', e);
+                if (token !== calendarState.token) return;
+                calendarState.records = [];
+                renderCalendar();
+                calFootEl.textContent = '달력을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+            }
+        }
+
+        async function initAttendanceCalendar(role) {
+            const nowK = getKstParts();
+            calendarState.role = role;
+            calendarState.year = Number(nowK.dateKey.slice(0, 4));
+            calendarState.month = Number(nowK.dateKey.slice(5, 7)) - 1;
+            calendarState.myAll = null;
+            calendarState.adminCache = {};
+            calendarState.records = [];
+            if (todayDateLabelEl) todayDateLabelEl.textContent = `${calendarState.year}년 ${calendarState.month + 1}월 ${Number(nowK.dateKey.slice(8, 10))}일 (${nowK.weekday})`;
+            await renderCalendarForState();
+        }
+
+        async function refreshCalendarData() {
+            if (!calendarState.role) return;
+            calendarState.myAll = null;
+            calendarState.adminCache = {};
+            await renderCalendarForState();
+        }
+
+        function resetAttendanceCalendar() {
+            calendarState.role = null;
+            calendarState.records = [];
+            calendarState.myAll = null;
+            calendarState.adminCache = {};
+            calendarState.token++;
+            if (calGridEl) calGridEl.innerHTML = '';
+            if (calFootEl) calFootEl.textContent = '';
+            closeDaySheet();
+        }
+
+        calPrevBtn.addEventListener('click', () => {
+            calendarState.month -= 1;
+            if (calendarState.month < 0) { calendarState.month = 11; calendarState.year -= 1; }
+            renderCalendarForState();
+        });
+        calNextBtn.addEventListener('click', () => {
+            calendarState.month += 1;
+            if (calendarState.month > 11) { calendarState.month = 0; calendarState.year += 1; }
+            renderCalendarForState();
+        });
+        calThisBtn.addEventListener('click', () => {
+            const nowK = getKstParts();
+            calendarState.year = Number(nowK.dateKey.slice(0, 4));
+            calendarState.month = Number(nowK.dateKey.slice(5, 7)) - 1;
+            renderCalendarForState();
+        });
 
         // ──────────────────────────── 날짜/시간 유틸 (KST 기준) ────────────────────────────
         // UTC 기준 toISOString()을 쓰면 오전 9시 이전에 날짜가 하루 어긋나므로 KST로 변환해서 계산한다.
@@ -422,6 +1088,7 @@
                 setBusy(false);
                 // 처리 직후 상태 카드를 바로 최신으로 갱신
                 await refreshTodayStatus();
+                refreshCalendarData();
             }
         }
 
@@ -551,7 +1218,7 @@
             renderedQrMonthKey = monthKey;
 
             qrCodeContainer.innerHTML = "";
-            new QRCode(qrCodeContainer, { text: qrText, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+            new QRCode(qrCodeContainer, { text: qrText, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
             qrUrlText.textContent = qrText;
             todayLabel.textContent = `🗓️ 이번 달(${monthKey}) 전용 QR · 한 달 동안 인쇄·거치해 사용하실 수 있습니다`;
 
@@ -777,6 +1444,9 @@
                 // 오늘 내 출퇴근 상태 카드 (직원 화면)
                 if (role !== "admin") refreshTodayStatus();
 
+                // 출퇴근 달력 (직원: 내 기록 / 관리자: 직원 전체)
+                initAttendanceCalendar(role);
+
                 // 폰 기본 카메라로 찍고 들어온 경우(?scan=...) → 로그인 완료 즉시 자동 처리
                 let pendingScan = takeScanFromUrl();
                 if (!pendingScan) {
@@ -802,6 +1472,7 @@
                 logoutStateDiv.classList.remove('hidden');
                 loginStateDiv.classList.add('hidden');
                 statusMessage.textContent = "";
+                resetAttendanceCalendar();
 
                 // 로그인 전에 이미 스캔 URL로 들어와 있으면 안내 문구 표시 (파라미터는 남겨 로그인 후 처리)
                 try {
@@ -857,6 +1528,7 @@
                 applyRealNameState();
                 setStatus("✅ 실명이 등록되었습니다. 이제 출퇴근 스캔이 가능합니다.", "#2e7d32");
                 await refreshTodayStatus();
+                refreshCalendarData();
 
                 if (deferredScan) {
                     const scan = deferredScan;
@@ -904,6 +1576,7 @@
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && currentUserData && currentRole !== 'admin') {
                 refreshTodayStatus();
+                refreshCalendarData();
             }
         });
     </script>
