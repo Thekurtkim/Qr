@@ -282,6 +282,34 @@
         .emptybox{text-align:center;color:var(--ink2);font-size:12.5px;padding:26px 10px;border:1px dashed var(--line);
                   border-radius:12px;background:#fbfcfd}
         footer.ft{max-width:1040px;margin:22px auto 0;padding:0 16px;font-size:10.5px;color:var(--ink3);line-height:1.6}
+
+        /* 조기 퇴근 확인 모달 (출근 후 30분 이내 재스캔) */
+        .ec-scrim{position:fixed;inset:0;background:rgba(15,23,42,.46);opacity:0;pointer-events:none;transition:opacity .18s;z-index:55}
+        .ec-scrim.on{opacity:1;pointer-events:auto}
+        .ec-modal{position:fixed;left:50%;top:50%;z-index:60;width:calc(100% - 32px);max-width:380px;
+                  transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;pointer-events:none;
+                  background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px 20px 18px;
+                  text-align:center;box-shadow:0 18px 60px rgba(15,23,42,.24);
+                  transition:transform .2s cubic-bezier(.22,.7,.2,1),opacity .2s,visibility 0s linear .2s}
+        .ec-modal.on{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible;pointer-events:auto;
+                     transition:transform .2s cubic-bezier(.22,.7,.2,1),opacity .2s,visibility 0s}
+        .ec-modal .ec-icon{width:56px;height:56px;border-radius:50%;background:var(--plan-soft);color:var(--plan);
+                           display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px}
+        .ec-modal .ec-msg{margin:0;font-size:19px;font-weight:850;letter-spacing:-.4px;line-height:1.45;
+                          color:var(--ink);word-break:keep-all}
+        .ec-modal .ec-msg b{color:var(--plan)}
+        .ec-modal .ec-time{display:inline-flex;align-items:center;gap:6px;margin:12px auto 0;padding:8px 14px;
+                           border-radius:999px;background:var(--dep-soft);color:var(--dep);font-size:13px;font-weight:800;
+                           font-variant-numeric:tabular-nums}
+        .ec-modal .ec-time:empty{display:none}
+        .ec-modal .ec-note{margin:12px 0 0;font-size:12px;color:var(--ink2);line-height:1.55;word-break:keep-all}
+        .ec-modal .ec-btns{display:flex;flex-direction:column;gap:9px;margin-top:18px}
+        .ec-modal .ec-btn{width:100%;min-height:54px;padding:14px;border-radius:14px;font-size:16px;font-weight:800;
+                          letter-spacing:-.2px;display:flex;align-items:center;justify-content:center}
+        .ec-modal .ec-btn:active{transform:translateY(1px)}
+        .ec-modal .ec-btn.ok{background:var(--ink);color:#fff;border:1px solid var(--ink);box-shadow:0 6px 16px rgba(15,23,42,.16)}
+        .ec-modal .ec-btn.cancel{background:#fff;color:var(--ink);border:1px solid var(--line)}
+        .ec-modal .ec-btn:disabled{opacity:.55}
     </style>
 </head>
 <body>
@@ -419,6 +447,19 @@
         <div class="sh-body" id="daySheetBody"></div>
     </aside>
 
+    <!-- 조기 퇴근 확인 모달 (출근 후 30분 이내 재스캔) -->
+    <div class="ec-scrim" id="earlyCheckoutScrim"></div>
+    <div class="ec-modal" id="earlyCheckoutModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="earlyCheckoutMsg">
+        <div class="ec-icon" aria-hidden="true">⏱️</div>
+        <p class="ec-msg" id="earlyCheckoutMsg"></p>
+        <p class="ec-time" id="earlyCheckoutTime"></p>
+        <p class="ec-note">아직 30분이 지나지 않았어요.<br>실수로 퇴근 처리되는 걸 막기 위해 한 번 더 확인해요.</p>
+        <div class="ec-btns">
+            <button class="ec-btn ok" id="earlyCheckoutConfirm" type="button">네, 퇴근할게요</button>
+            <button class="ec-btn cancel" id="earlyCheckoutCancel" type="button">취소</button>
+        </div>
+    </div>
+
 <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -450,6 +491,7 @@
         const QR_BASE_URL = "https://qr.imkurtkim.com/";
         const KST_OFFSET_MS = 9 * 60 * 60 * 1000;     // KST = UTC+9 (서머타임 없음)
         const DUPLICATE_WINDOW_MS = 5 * 60 * 1000;    // 5분 이내 중복 스캔 무시
+        const EARLY_CHECKOUT_CONFIRM_MS = 30 * 60 * 1000;  // 출근 후 30분 이내 재스캔은 퇴근 확인 창을 거친다
         const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
         const PENDING_SCAN_KEY = "qrAttendancePendingScan";
 
@@ -488,12 +530,20 @@
         const todayStatusMain = document.getElementById('today-status-main');
         const todayStatusSub = document.getElementById('today-status-sub');
 
+        const ecScrimEl = document.getElementById('earlyCheckoutScrim');
+        const ecModalEl = document.getElementById('earlyCheckoutModal');
+        const ecMsgEl = document.getElementById('earlyCheckoutMsg');
+        const ecTimeEl = document.getElementById('earlyCheckoutTime');
+        const ecConfirmBtn = document.getElementById('earlyCheckoutConfirm');
+        const ecCancelBtn = document.getElementById('earlyCheckoutCancel');
+
         let html5QrCodeScanner = null;
         let currentUserData = null;      // 로그인한 사용자 정보
         let currentRole = null;          // "admin" | "employee"
         let currentRealName = "";        // users/{uid}.realName (근태 기록에 쓰는 실명)
         let deferredScan = null;         // 실명 등록 전에 들어온 스캔(등록 후 자동 처리)
         let processing = false;          // 중복 처리 방지
+        let earlyCheckoutResolver = null;   // 조기 퇴근 확인 모달이 열려 있으면 그 약속의 resolve
         let renderedQrMonthKey = null;   // 관리자 QR이 만들어진 달(KST, YYYY-MM)
         let monthWatcherTimer = null;
 
@@ -1030,6 +1080,40 @@
             btnScanStart.disabled = busy;
         }
 
+        // ──────────────────────────── 조기 퇴근 확인 모달 ────────────────────────────
+        // 출근 후 EARLY_CHECKOUT_CONFIRM_MS(30분) 이내에 다시 찍으면 바로 퇴근 저장하지 않고 확인 창을 띄운다.
+        // 확인('네, 퇴근할게요')일 때만 true, 취소·바깥 클릭·ESC·로그아웃은 모두 false로 끝나 저장하지 않는다.
+        function closeEarlyCheckoutConfirm(confirmed) {
+            if (!earlyCheckoutResolver) return;      // 이미 닫힌 창 → 중복 클릭·ESC 두 번 눌러도 무시
+            const resolve = earlyCheckoutResolver;
+            earlyCheckoutResolver = null;
+            ecModalEl.classList.remove('on');
+            ecModalEl.setAttribute('aria-hidden', 'true');
+            ecScrimEl.classList.remove('on');
+            ecConfirmBtn.disabled = false;
+            ecCancelBtn.disabled = false;
+            resolve(confirmed === true);
+        }
+
+        function askEarlyCheckoutConfirm(elapsedMin, checkInTime) {
+            if (earlyCheckoutResolver) closeEarlyCheckoutConfirm(false);   // 남아 있던 창은 취소로 정리
+            ecMsgEl.innerHTML = `출근한 지 아직 <b>${elapsedMin}분</b> 지났어요. 지금 퇴근 처리할까요?`;
+            ecTimeEl.textContent = `🕘 출근 시각 ${hhmm(checkInTime)}`;
+            ecConfirmBtn.disabled = false;
+            ecCancelBtn.disabled = false;
+            ecScrimEl.classList.add('on');
+            ecModalEl.classList.add('on');
+            ecModalEl.setAttribute('aria-hidden', 'false');
+            return new Promise(resolve => { earlyCheckoutResolver = resolve; });
+        }
+
+        ecConfirmBtn.addEventListener('click', () => closeEarlyCheckoutConfirm(true));
+        ecCancelBtn.addEventListener('click', () => closeEarlyCheckoutConfirm(false));
+        ecScrimEl.addEventListener('click', () => closeEarlyCheckoutConfirm(false));
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && earlyCheckoutResolver) closeEarlyCheckoutConfirm(false);
+        });
+
         // ──────────────────────────── 핵심: 출퇴근 검증/처리 ────────────────────────────
         // 관리자 QR(카메라 스캔), URL 파라미터 자동 감지, 앱 내 스캐너가 모두 이 함수를 호출한다.
         async function handleAttendanceScan(decodedText) {
@@ -1155,7 +1239,24 @@
             // 3) 출근만 있고 퇴근 없음 → 퇴근
             if (!checkOutRecord) {
                 const checkInTime = recordTime(checkInRecord) || now;
-                const workMinutes = Math.max(0, Math.round((now.getTime() - checkInTime.getTime()) / 60000));
+                const elapsedMs = now.getTime() - checkInTime.getTime();
+
+                // 3-1) 출근 후 30분 이내 재스캔 → 바로 저장하지 않고 확인 창을 띄운다
+                if (elapsedMs < EARLY_CHECKOUT_CONFIRM_MS) {
+                    const elapsedMin = Math.max(0, Math.floor(elapsedMs / 60000));
+                    setStatus("⏸️ 퇴근 처리를 확인하고 있어요.", "#1565c0");
+                    const confirmed = await askEarlyCheckoutConfirm(elapsedMin, checkInTime);
+                    if (!confirmed) {
+                        setStatus("취소했어요. 퇴근할 때 QR을 다시 찍어주세요.", "#1565c0");
+                        return;
+                    }
+                    setStatus("⌛ 퇴근 기록을 저장하는 중...", "#1565c0");
+                }
+
+                // 저장 시각은 확인 창을 기다린 뒤 실제 저장 시점 기준으로 다시 잡는다
+                const outNow = new Date();
+                const outParts = getKstParts(outNow);
+                const workMinutes = Math.max(0, Math.round((outNow.getTime() - checkInTime.getTime()) / 60000));
                 const checkInParts = getKstParts(checkInTime);
 
                 await addDoc(collection(db, "attendance"), {
@@ -1166,28 +1267,28 @@
                     role: currentRole || "employee",
                     type: "퇴근",
                     dateKey: todayKey,
-                    checkOutAt: now,
+                    checkOutAt: outNow,
                     checkInAt: checkInTime,   // 짝이 되는 출근 시각
                     workMinutes: workMinutes,
-                    timestamp: now,
+                    timestamp: outNow,
                     source: "qr-scan"
                 });
 
                 sendToSheet({
                     action: "checkOut",
                     dateKey: todayKey,
-                    weekday: nowParts.weekday,
+                    weekday: outParts.weekday,
                     uid: user.uid,
                     name: nameForRecord(),
                     role: currentRole || "employee",
                     email: user.email || "",
                     checkInTime: checkInParts.time,
-                    checkOutTime: nowParts.time,
+                    checkOutTime: outParts.time,
                     workMinutes: workMinutes,
                     status: "퇴근완료"
                 });
 
-                setStatus(`🎉 퇴근 인증 완료! (출근 ${checkInParts.time} → 퇴근 ${nowParts.time}, 근무 ${workMinutes}분)`, "#2e7d32");
+                setStatus(`🎉 퇴근 인증 완료! (출근 ${checkInParts.time} → 퇴근 ${outParts.time}, 근무 ${workMinutes}분)`, "#2e7d32");
                 return;
             }
 
@@ -1466,6 +1567,7 @@
                 currentRole = null;
                 currentRealName = "";
                 deferredScan = null;
+                closeEarlyCheckoutConfirm(false);   // 로그아웃 시 열려 있던 확인 창은 취소로 정리
                 nameCard.classList.add('hidden');
                 nameError.textContent = "";
                 if (monthWatcherTimer) { clearInterval(monthWatcherTimer); monthWatcherTimer = null; }
