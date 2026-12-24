@@ -9,7 +9,6 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         :root{
             --bg:#f3f5f8; --card:#ffffff; --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8;
@@ -138,12 +137,6 @@
         #scan-guide .guide-icon{font-size:38px;line-height:1.1;display:block;margin-bottom:6px}
         #scan-guide .guide-main{font-size:18px;font-weight:800;color:#14532d;line-height:1.5;word-break:keep-all;letter-spacing:-.3px}
         #scan-guide .guide-sub{font-size:12.5px;color:#3f6b53;margin-top:8px;line-height:1.55;word-break:keep-all}
-        /* 대체용 카메라 링크: 눈에 띄지 않게 맨 아래 작고 연하게 (기존 결정 유지) */
-        #btn-scan-start{display:block;width:auto;margin:6px auto 0;background:none;color:var(--ink3);font-size:12.5px;font-weight:600;
-                        text-decoration:underline;padding:8px 6px}
-        #btn-scan-start:disabled{color:#cfd4d8}
-        #scanner-zone{margin-top:12px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:10px;box-shadow:var(--shadow)}
-        #reader{width:100%;max-width:320px;border:none !important;margin:0 auto}
 
         #status-message{font-weight:750;font-size:14px;margin-top:10px;line-height:1.55;text-align:center;word-break:keep-all}
         #status-message:empty{display:none}
@@ -388,12 +381,6 @@
                                 <div class="guide-main">매장 앞 QR 코드를<br>휴대폰 기본 카메라로 찍으면<br>출근·퇴근이 바로 처리됩니다.</div>
                                 <div class="guide-sub">카메라를 켜고 QR에 비추면 화면에 뜨는 안내 링크를 눌러 주세요.</div>
                             </div>
-
-                            <div id="scanner-zone" class="hidden">
-                                <div id="reader"></div>
-                            </div>
-
-                            <button id="btn-scan-start">카메라 직접 열기 (대체용)</button>
                         </div>
 
                         <div id="status-message"></div>
@@ -522,8 +509,6 @@
         const btnSaveName = document.getElementById('btn-save-name');
         const nameError = document.getElementById('name-error');
 
-        const btnScanStart = document.getElementById('btn-scan-start');
-        const scannerZone = document.getElementById('scanner-zone');
         const statusMessage = document.getElementById('status-message');
         const todayStatusCard = document.getElementById('today-status-card');
         const todayStatusIcon = document.getElementById('today-status-icon');
@@ -537,7 +522,6 @@
         const ecConfirmBtn = document.getElementById('earlyCheckoutConfirm');
         const ecCancelBtn = document.getElementById('earlyCheckoutCancel');
 
-        let html5QrCodeScanner = null;
         let currentUserData = null;      // 로그인한 사용자 정보
         let currentRole = null;          // "admin" | "employee"
         let currentRealName = "";        // users/{uid}.realName (근태 기록에 쓰는 실명)
@@ -1077,7 +1061,6 @@
 
         function setBusy(busy) {
             processing = busy;
-            btnScanStart.disabled = busy;
         }
 
         // ──────────────────────────── 조기 퇴근 확인 모달 ────────────────────────────
@@ -1483,10 +1466,6 @@
         });
 
         btnLogout.addEventListener('click', () => {
-            if (html5QrCodeScanner) {
-                try { html5QrCodeScanner.clear(); } catch (e) { /* 무시 */ }
-                html5QrCodeScanner = null;
-            }
             signOut(auth);
         });
 
@@ -1592,10 +1571,8 @@
             const hasName = !!(currentRealName || '').trim();
             if (hasName) {
                 nameCard.classList.add('hidden');
-                btnScanStart.disabled = false;
             } else {
                 nameCard.classList.remove('hidden');
-                btnScanStart.disabled = true;
                 setStatus("✏️ 실명을 먼저 등록해 주세요.", "#e65100");
             }
             if (currentUserData) {
@@ -1643,35 +1620,6 @@
             } finally {
                 btnSaveName.disabled = false;
             }
-        }
-
-        // ──────────────────────────── 앱 내 스캐너 ────────────────────────────
-        btnScanStart.addEventListener('click', () => {
-            if (html5QrCodeScanner) return;
-            scannerZone.classList.remove('hidden');
-            btnScanStart.classList.add('hidden');
-            setStatus("📸 QR 코드를 사각형 렌즈 안에 맞추세요.", "#1565c0");
-
-            html5QrCodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 200 });
-
-            // 성공 시에도 관리자 QR·URL QR 모두 handleAttendanceScan 하나로 처리
-            html5QrCodeScanner.render(onScanSuccess, onScanFailure);
-        });
-
-        async function onScanSuccess(decodedText) {
-            // 카메라를 즉시 끄고 화면 원상복구
-            if (html5QrCodeScanner) {
-                try { await html5QrCodeScanner.clear(); } catch (e) { /* 무시 */ }
-                html5QrCodeScanner = null;
-            }
-            scannerZone.classList.add('hidden');
-            btnScanStart.classList.remove('hidden');
-
-            await handleAttendanceScan(decodedText);
-        }
-
-        function onScanFailure(error) {
-            // 지속적으로 인식을 시도하는 중일 때는 로그를 남기지 않고 패스
         }
 
         // 폰 기본 카메라로 찍고 돌아온 경우처럼 화면이 다시 보일 때 상태 카드를 새로 읽는다
