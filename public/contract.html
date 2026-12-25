@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>아맞다 전자 근로계약서</title>
+<style>
+  :root{
+    --brand:#f26a1b; --brand-dark:#c8510c; --ink:#1f2937; --sub:#6b7280;
+    --line:#e5e7eb; --bg:#f5f6f8; --card:#ffffff;
+    --ok:#15803d; --ok-bg:#e7f5ec; --wait:#92400e; --wait-bg:#fef3c7;
+    --err:#b91c1c; --err-bg:#fef2f2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:'Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:var(--bg); color:var(--ink); font-size:15px; line-height:1.55;
+    word-break:keep-all; overflow-wrap:anywhere;
+  }
+  .app{max-width:430px; margin:0 auto; min-height:100vh; background:var(--bg); padding:0 0 96px;}
+  /* ---------- header ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20; background:#fff; border-bottom:1px solid var(--line);
+    padding:10px 16px 9px; display:flex; align-items:center; gap:10px;
+  }
+  .logo{
+    width:32px; height:32px; border-radius:9px; background:var(--brand); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; flex:0 0 auto;
+  }
+  .topbar .tt{flex:1; min-width:0;}
+  .topbar h1{font-size:16px; margin:0; line-height:1.25;}
+  .topbar .sub{font-size:11px; color:var(--sub); margin-top:1px;}
+  .back{
+    display:inline-flex; align-items:center; gap:3px; font-size:12.5px; font-weight:700; color:var(--brand-dark);
+    text-decoration:none; background:#fff4ea; border:1px solid #fcd9b8; border-radius:999px; padding:6px 10px; white-space:nowrap; flex:0 0 auto;
+  }
+  .steps{display:flex; gap:6px; padding:10px 16px 2px; font-size:11.5px; color:var(--sub);}
+  .steps span{flex:1; text-align:center; padding:5px 0; border-radius:999px; background:#e9ebef; font-weight:600;}
+  .steps span.on{background:var(--brand); color:#fff;}
+  .steps span.done{background:var(--ok-bg); color:var(--ok);}
+  /* ---------- type tabs ---------- */
+  .wrap{padding:12px 14px 0;}
+  .seg{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:#e9ebef; padding:4px; border-radius:12px;}
+  .seg button{
+    border:0; background:transparent; padding:9px 4px; border-radius:9px; font:inherit; font-weight:700;
+    font-size:14px; color:#4b5563; cursor:pointer;
+  }
+  .seg button.on{background:#fff; color:var(--brand-dark); box-shadow:0 1px 3px rgba(0,0,0,.12);}
+  /* ---------- card ---------- */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 15px; margin-top:12px;}
+  .card h2{font-size:14px; margin:0 0 10px; display:flex; align-items:center; gap:6px;}
+  .card h2 .dot{width:6px; height:6px; border-radius:50%; background:var(--brand); display:inline-block;}
+  .pill{display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:700; vertical-align:1px; white-space:nowrap;}
+  .pill.ok{background:var(--ok-bg); color:var(--ok);}
+  .pill.wait{background:var(--wait-bg); color:var(--wait);}
+  .pill.wage{background:#e8efff; color:#1d4ed8;}
+  .pill.err{background:var(--err-bg); color:var(--err);}
+  /* ---------- form fields ---------- */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px 10px;}
+  .field{display:block; margin-top:9px; min-width:0;}
+  .grid2 .field{margin-top:9px;}
+  .field > span{display:flex; align-items:center; gap:5px; font-size:12px; color:var(--sub); font-weight:700; margin-bottom:4px;}
+  .field > span small{font-weight:500; font-size:11px;}
+  .field input, .field select{
+    width:100%; border:1px solid #d5d9e0; border-radius:10px; background:#fff; color:var(--ink);
+    font:inherit; font-size:14.5px; padding:10px 10px; min-height:44px; appearance:none; -webkit-appearance:none;
+  }
+  .field input:focus, .field select:focus{outline:2px solid #f8b78e; outline-offset:1px; border-color:var(--brand);}
+  .field input:disabled, .field select:disabled{background:#f3f4f6; color:#6b7280;}
+  .field select{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7280' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 11px center; padding-right:28px;
+  }
+  .wage-row{display:flex; align-items:center; gap:6px;}
+  .wage-row input{flex:1; font-weight:800;}
+  .wage-row span{font-size:13.5px; font-weight:700; color:var(--sub);}
+  /* ---------- weekday chips ---------- */
+  .days{display:grid; grid-template-columns:repeat(7,1fr); gap:5px;}
+  .day-chip{
+    border:1.5px solid #d5d9e0; background:#fff; color:#4b5563; border-radius:10px;
+    min-height:44px; font:inherit; font-weight:800; font-size:14.5px; cursor:pointer; padding:0;
+  }
+  .day-chip.on{background:var(--brand); border-color:var(--brand); color:#fff; box-shadow:0 2px 6px rgba(242,106,27,.25);}
+  .day-chip:disabled{opacity:.38; cursor:not-allowed;}
+  /* ---------- auto calc box ---------- */
+  .calc{margin-top:11px; background:#f7f8fa; border:1px solid var(--line); border-radius:11px; padding:9px 11px; display:grid; gap:5px; font-size:12.5px;}
+  .calc div{display:flex; gap:8px; align-items:baseline;}
+  .calc span{color:var(--sub); flex:0 0 82px; font-size:12px;}
+  .calc b{font-weight:700; color:var(--ink);}
+  .calc b.hl{color:#1d4ed8;}
+  .err{display:none; margin-top:7px; background:var(--err-bg); border:1px solid #fecaca; color:var(--err); border-radius:9px; padding:8px 10px; font-size:12.5px; font-weight:700;}
+  .err.show{display:block;}
+  .hint{font-size:11.5px; color:var(--sub); margin-top:6px; line-height:1.5;}
+  /* ---------- law checklist ---------- */
+  .law-list{list-style:none; margin:0; padding:0; display:grid; gap:5px; font-size:13px;}
+  .law-list li{display:flex; gap:6px; align-items:flex-start;}
+  .law-list li::before{content:"✓"; color:var(--ok); font-weight:800; flex:0 0 auto;}
+  .fine{font-size:11.5px; color:var(--sub); margin-top:8px; line-height:1.5;}
+  /* ---------- signature ---------- */
+  .sign-card{padding-bottom:12px;}
+  .pad-wrap{position:relative; border:1.5px dashed #c7ccd4; border-radius:12px; background:#fcfcfd; overflow:hidden;}
+  .pad-wrap.signed{border-color:var(--ok); background:#f7fcf8;}
+  canvas#pad{display:block; width:100%; height:170px; touch-action:none; cursor:crosshair;}
+  .pad-hint{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#9aa2ae; font-size:13.5px; pointer-events:none; text-align:center; padding:0 20px;
+  }
+  .pad-wrap.signed .pad-hint{display:none;}
+  .pad-baseline{position:absolute; left:16px; right:16px; bottom:34px; border-bottom:1px solid #e2e5ea; pointer-events:none;}
+  .pad-actions{display:grid; grid-template-columns:1fr 1.4fr; gap:8px; margin-top:10px;}
+  .btn{
+    border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:11px; padding:12px 10px;
+    font:inherit; font-weight:700; font-size:14.5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; text-decoration:none;
+  }
+  .btn.primary{background:var(--brand); border-color:var(--brand); color:#fff;}
+  .btn.primary:disabled{background:#f8b78e; border-color:#f8b78e; cursor:not-allowed;}
+  .btn.ghost{color:#4b5563;}
+  .btn.block{display:flex; width:100%; margin-top:8px;}
+  .sign-status{margin-top:8px; font-size:12.5px; color:var(--sub); display:flex; justify-content:space-between; align-items:center; gap:2px 10px; flex-wrap:wrap; min-height:20px;}
+  .sign-status #signDateText{white-space:nowrap;}
+  .sign-status b.ok{color:var(--ok);}
+  /* ---------- consent ---------- */
+  .notice{background:#fff8f1; border:1px solid #fcd9b8; border-radius:12px; padding:11px 13px; font-size:12.5px; line-height:1.6; color:#5b3a1e;}
+  .notice b{color:#9a4a0a;}
+  .notice ul{margin:5px 0 0; padding-left:16px;}
+  .notice li{margin:2px 0;}
+  .consent{display:flex; gap:9px; align-items:flex-start; margin-top:11px; font-size:13px; font-weight:600; cursor:pointer;}
+  .consent input{width:20px; height:20px; margin:1px 0 0; accent-color:var(--brand); flex:0 0 auto;}
+  .privacy{margin-top:9px; font-size:12px; color:var(--sub); background:#f3f4f6; border-radius:9px; padding:8px 11px;}
+  /* ---------- preview ---------- */
+  #preview{display:none;}
+  #preview.show{display:block;}
+  .preview-bar{display:flex; gap:8px; margin-top:12px;}
+  .preview-bar .btn{flex:1;}
+  .spinner{width:16px; height:16px; border:2.5px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:spin .8s linear infinite; display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .submit-note{display:none; margin-top:8px; font-size:12px; color:var(--sub); text-align:center;}
+  .submit-note.show{display:block;}
+  .done-box{display:none; background:var(--ok-bg); border:1px solid #b9e0c5; color:#14532d; border-radius:12px; padding:13px 14px; margin-top:12px; font-size:13.5px;}
+  .done-box.show{display:block;}
+  .done-box > b{display:block; font-size:15px; margin-bottom:6px;}
+  .done-box .kv{display:grid; grid-template-columns:78px 1fr; row-gap:4px; column-gap:8px; font-size:13px; margin:0;}
+  .done-box .kv dt{color:#166534; opacity:.85; font-size:12px;}
+  .done-box .kv dd{margin:0; font-weight:700; word-break:break-all;}
+  .done-box .btn.primary{margin-top:10px;}
+  .err-box{display:none; background:var(--err-bg); border:1px solid #fecaca; color:#7f1d1d; border-radius:12px; padding:12px 14px; margin-top:12px; font-size:13px;}
+  .err-box.show{display:block;}
+  .err-box > b{display:block; font-size:14px; margin-bottom:4px;}
+  .err-box p{margin:0 0 8px;}
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px); opacity:0;
+    background:#111827; color:#fff; padding:10px 16px; border-radius:999px; font-size:13px; font-weight:600;
+    transition:.25s; pointer-events:none; z-index:60; white-space:nowrap;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  /* ---------- the contract sheet (screen preview) ---------- */
+  .sheet{
+    background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px 18px 18px;
+    margin-top:12px; font-size:12.2px; line-height:1.62; color:#111827;
+  }
+  .sheet-head{text-align:center; padding-bottom:8px; border-bottom:2px solid #111827; margin-bottom:10px;}
+  .sheet-brand{font-size:10.5px; letter-spacing:.04em; color:var(--brand-dark); font-weight:700;}
+  .sheet h1{font-size:20px; letter-spacing:.12em; margin:3px 0 2px;}
+  .sheet .badge{display:inline-block; vertical-align:3px; margin-left:4px; font-size:11px; letter-spacing:0; padding:1px 8px; border:1px solid #111827; border-radius:999px; font-weight:700;}
+  .sheet .sheet-meta{font-size:10.5px; color:#4b5563;}
+  .sheet p{margin:5px 0;}
+  .sheet h2{font-size:12.5px; margin:11px 0 4px; padding-left:7px; border-left:3px solid var(--brand); line-height:1.2;}
+  .sheet table{width:100%; border-collapse:collapse; font-size:11.3px;}
+  .sheet .parties th, .sheet .parties td{border:1px solid #cbd0d6; padding:4px 6px; text-align:left; vertical-align:top;}
+  .sheet .parties th{background:#f3f4f6; width:17%; font-weight:700; white-space:nowrap;}
+  .sheet ol.clauses{margin:4px 0 0; padding-left:18px;}
+  .sheet ol.clauses li{margin:2.5px 0;}
+  .sheet ol.clauses li b{font-weight:700;}
+  .sheet .check-grid{display:grid; grid-template-columns:1fr 1fr; gap:2px 12px; margin-top:5px; font-size:11px;}
+  .sheet .check-grid span::before{content:"☑ "; color:#111827;}
+  .sheet .sign-row{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;}
+  .sheet .sign-box{border:1px solid #cbd0d6; border-radius:4px; padding:7px 9px; min-height:96px; position:relative;}
+  .sheet .sign-box .role{font-size:10.5px; color:#4b5563; margin-bottom:2px;}
+  .sheet .sign-box .who{font-weight:700; font-size:11.8px;}
+  .sheet .sign-box .owner{font-size:11px; margin-top:6px;}
+  .sheet .sign-box .sig-img{display:block; margin:1px auto 0; height:58px; max-width:100%; object-fit:contain;}
+  .sheet .sign-box .date{font-size:10.5px; text-align:right; color:#374151;}
+  .sheet .sheet-notice{margin-top:10px; padding-top:7px; border-top:1px dashed #9ca3af; font-size:9.6px; color:#4b5563; line-height:1.55;}
+  .sheet .sample-stamp{display:inline-block; border:1.5px solid #b91c1c; color:#b91c1c; padding:0 6px; font-size:10px; font-weight:800; border-radius:3px; transform:rotate(-3deg); margin-left:4px;}
+  @media (max-width:360px){
+    .grid2{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a class="back" href="https://qr.amatda.app/">← QR 출퇴근</a>
+    <div class="logo">아</div>
+    <div class="tt">
+      <h1>전자 근로계약서</h1>
+      <div class="sub">아맞다 · 맘스터치 왕십리 뉴타운점</div>
+    </div>
+  </div>
+
+  <div class="steps">
+    <span id="st1" class="on">1 계약 확인</span>
+    <span id="st2">2 손글씨 서명</span>
+    <span id="st3">3 미리보기 · 제출</span>
+  </div>
+
+  <div class="wrap">
+    <!-- 1. 계약 유형 -->
+    <div class="seg" role="tablist" aria-label="계약 유형">
+      <button type="button" data-type="정규" class="on">정규</button>
+      <button type="button" data-type="단시간">단시간</button>
+      <button type="button" data-type="당일대타">당일대타</button>
+    </div>
+
+    <!-- 2. 계약 내용 입력 -->
+    <section class="card" id="secForm">
+      <h2><span class="dot"></span>계약 내용 입력 <span id="typePill" class="pill ok" style="margin-left:auto;">정규</span></h2>
+
+      <div class="grid2">
+        <label class="field"><span>근로자 이름</span>
+          <input id="inName" type="text" autocomplete="name" maxlength="20" placeholder="예: 홍길동">
+        </label>
+        <label class="field"><span>생년월일 <b id="adultPill" class="pill ok">성인</b></span>
+          <input id="inBirth" type="date" min="1900-01-01" max="2015-12-31">
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>연락처</span>
+          <input id="inPhone" type="tel" inputmode="tel" maxlength="15" placeholder="010-0000-0000">
+        </label>
+        <label class="field"><span>이메일</span>
+          <input id="inEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com">
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>시작일</span>
+          <input id="inStart" type="date" min="2020-01-01" max="2035-12-31">
+        </label>
+        <label class="field"><span>종료일 <small id="endHint"></small></span>
+          <input id="inEnd" type="date" min="2020-01-01" max="2035-12-31">
+        </label>
+      </div>
+      <label class="field"><span>시급 <small>2027 최저시급 10,700원</small></span>
+        <div class="wage-row"><input id="inWage" type="number" inputmode="numeric" min="1" max="100000" step="10" value="10700"><span>원</span></div>
+      </label>
+      <div class="hint">샘플 값이 미리 채워져 있어요 — 실제 근로자 정보로 바꿔 입력하세요.</div>
+    </section>
+
+    <!-- 3. 근무요일 · 시간 (구조화 선택) -->
+    <section class="card" id="secSchedule">
+      <h2><span class="dot"></span>근무요일 · 시간 <span id="schedulePill" class="pill wage" style="margin-left:auto;">월~금</span></h2>
+
+      <div class="field">
+        <span>근무요일 <small id="daysHint">누르면 켜지고 꺼집니다 (복수 선택)</small></span>
+        <div class="days" id="dayChips" role="group" aria-label="근무요일">
+          <button type="button" class="day-chip" data-day="1" aria-pressed="false">월</button>
+          <button type="button" class="day-chip" data-day="2" aria-pressed="false">화</button>
+          <button type="button" class="day-chip" data-day="3" aria-pressed="false">수</button>
+          <button type="button" class="day-chip" data-day="4" aria-pressed="false">목</button>
+          <button type="button" class="day-chip" data-day="5" aria-pressed="false">금</button>
+          <button type="button" class="day-chip" data-day="6" aria-pressed="false">토</button>
+          <button type="button" class="day-chip" data-day="0" aria-pressed="false">일</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <label class="field"><span>출근 시각 <small>24시간제</small></span>
+          <select id="inStartTime" aria-label="출근 시각"></select>
+        </label>
+        <label class="field"><span>퇴근 시각 <small>24시간제</small></span>
+          <select id="inEndTime" aria-label="퇴근 시각"></select>
+        </label>
+      </div>
+      <div class="err" id="timeError">퇴근 시각은 출근 시각보다 늦어야 합니다.</div>
+
+      <label class="field"><span>휴게시간</span>
+        <select id="inBreak" aria-label="휴게시간">
+          <option value="0">없음 (0분)</option>
+          <option value="30">30분</option>
+          <option value="60" selected>1시간 (60분)</option>
+          <option value="90">1시간 30분 (90분)</option>
+          <option value="120">2시간 (120분)</option>
+        </select>
+      </label>
+
+      <div class="calc" aria-live="polite">
+        <div><span>근무요일·시간</span><b id="calcSchedule">—</b></div>
+        <div><span>1일 근로시간</span><b id="calcDaily">—</b></div>
+        <div><span>주 근무시간</span><b id="calcWeekly">—</b></div>
+        <div><span>주휴수당</span><b id="calcHoliday">—</b></div>
+        <div><span>4대보험</span><b id="calcIns">—</b></div>
+      </div>
+    </section>
+
+    <!-- 4. 서면 명시 사항 -->
+    <section class="card" id="secLaw">
+      <h2><span class="dot"></span>근로기준법 제17조 서면 명시 사항</h2>
+      <ul class="law-list">
+        <li>임금 (시급 <b id="lawWage">10,700원</b> · 지급일 매월 10일)</li>
+        <li>소정근로시간 (<span id="lawSchedule">월~금 09:00~16:00</span>)</li>
+        <li>휴게시간 (<span id="lawBreak">1시간 (60분)</span>)</li>
+        <li>휴일 (주휴일 + 법정공휴일 관련 법령 적용)</li>
+        <li>연차유급휴가 (근로기준법 제60조)</li>
+        <li>취업의 장소와 종사 업무 (매장 내 홀·주방 보조)</li>
+      </ul>
+    </section>
+
+    <!-- 5. 서명 -->
+    <section class="card sign-card" id="secSign">
+      <h2><span class="dot"></span>손글씨 서명 <span id="signPill" class="pill wait" style="margin-left:auto;">서명 전</span></h2>
+      <div class="pad-wrap" id="padWrap">
+        <canvas id="pad"></canvas>
+        <div class="pad-hint">손가락으로 아래 선 위에 서명해 주세요</div>
+        <div class="pad-baseline"></div>
+      </div>
+      <div class="pad-actions">
+        <button type="button" class="btn ghost" id="btnClear">지우기</button>
+        <button type="button" class="btn" id="btnConfirm">서명 확인</button>
+      </div>
+      <div class="sign-status">
+        <span id="signStatusText">아직 서명하지 않았습니다.</span>
+        <span id="signDateText">서명일 —</span>
+      </div>
+    </section>
+
+    <!-- 6. 서면교부 안내 · 동의 -->
+    <section class="card" id="secConsent">
+      <h2><span class="dot"></span>서면교부 안내 · 동의</h2>
+      <div class="notice">
+        <b>서면교부 안내</b>
+        <ul>
+          <li>제출하면 계약서가 <b>PDF 1장</b>으로 만들어져 드라이브 <b>‘근로계약서’</b> 폴더에 저장되고, <b>‘계약서’</b> 탭에 새 행이 추가됩니다.</li>
+          <li>전자문서 서명도 서면 명시(근로기준법 제17조)에 해당하지만, <b>근로자가 요청하면 서면 사본을 교부</b>합니다.</li>
+          <li>PDF 생성에는 <b>10~30초</b> 정도 걸릴 수 있습니다. 이메일 사본 발송은 꺼져 있습니다.</li>
+        </ul>
+      </div>
+      <label class="consent">
+        <input type="checkbox" id="chkConsent">
+        <span>계약 내용을 확인했고, 위 서면교부 안내에 동의합니다. (필수)</span>
+      </label>
+      <div class="privacy">🔒 <b>주민등록번호는 입력받지 않습니다.</b> 성인 여부는 생년월일로만 확인하며, 계약서·시트 어디에도 주민등록번호 칸이 없습니다.</div>
+      <div class="preview-bar">
+        <button type="button" class="btn primary" id="btnPreview" disabled>제출 미리보기</button>
+      </div>
+    </section>
+
+    <!-- 7. 미리보기 -->
+    <section id="preview">
+      <div class="card" style="display:flex; align-items:center; gap:8px; padding:11px 14px;">
+        <b style="font-size:13.5px;">📄 제출 미리보기</b>
+        <span style="margin-left:auto; font-size:11.5px; color:var(--sub);">PDF 1장으로 저장될 내용</span>
+      </div>
+
+      <!-- 계약서 본문 -->
+      <article class="sheet" id="sheet">
+        <header class="sheet-head">
+          <div class="sheet-brand">아맞다 · 전자 근로계약서</div>
+          <h1>표 준 근 로 계 약 서 <span class="badge" id="shType">정규</span></h1>
+          <div class="sheet-meta">계약ID <b id="shId">제출 시 발급</b> · 작성일 <span id="shDate">2026-12-25</span> <span class="sample-stamp" id="shStamp">샘플</span></div>
+        </header>
+
+        <p>「근로기준법」 제17조에 따라 사업주와 근로자는 아래와 같이 근로계약을 체결한다.</p>
+
+        <table class="parties">
+          <tr><th>사업주</th><td>상호 <b>맘스터치 왕십리 뉴타운점</b> (사업주 김용제)</td></tr>
+          <tr><th>근로자</th><td>성명 <b id="shName">홍길동(샘플)</b> · 생년월일 <span id="shBirth">1990-01-01 (성인)</span> · 연락처 <span id="shPhone">010-0000-0001</span><br>이메일 <span id="shEmail">hong@sample.test</span> · (주민등록번호 기재란 없음 — 서면 확인)</td></tr>
+        </table>
+
+        <h2>계약 조항</h2>
+        <ol class="clauses">
+          <li><b>근로계약기간:</b> <span id="shPeriod">2027-01-01 ~ 2027-12-31</span> <span id="shPeriodNote"></span></li>
+          <li><b>취업의 장소와 종사 업무:</b> 맘스터치 왕십리 뉴타운점 매장 내 홀·주방 보조 및 매장 운영 업무</li>
+          <li><b>소정근로시간 및 근무일:</b> <span id="shSchedule">월·화·수·목·금 09:00~16:00 (1일 6시간, 주 30시간)</span></li>
+          <li><b>휴게시간:</b> <span id="shBreak">1시간 (60분)</span><span id="shBreakNote"> — 근로시간 중 부여</span></li>
+          <li><b>임금:</b> 시급 <b id="shWage">10,700원</b> · 지급일 매월 10일 (전월 1일~말일분) · 근로자 명의 예금계좌 입금</li>
+          <li><b>주휴수당:</b> <span id="shHoliday">있음 (주 15시간 이상)</span> (주 15시간 이상 근무 시: 주 근무시간 ÷ 5 × 시급)</li>
+          <li><b>휴일:</b> 주휴일 매주 일요일 · 법정공휴일 및 기타 휴일은 「근로기준법」에 따른다.</li>
+          <li><b>연차유급휴가:</b> 「근로기준법」 제60조에 따른다.</li>
+          <li><b>사회보험:</b> <span id="shIns">국민연금·건강보험·고용보험·산재보험 가입</span></li>
+          <li><b>근로계약의 해지:</b> 「근로기준법」 제26조(해고의 예고) 등 관련 법령에 따른다.</li>
+          <li><b>기타:</b> 이 계약서에 명시되지 않은 사항은 「근로기준법」, 취업규칙 및 관련 법령에 따른다.</li>
+        </ol>
+
+        <h2>서면 명시 사항 확인 (근로기준법 제17조)</h2>
+        <div class="check-grid">
+          <span>임금 (시급·지급일·지급방법)</span>
+          <span>소정근로시간</span>
+          <span>휴게시간</span>
+          <span>휴일</span>
+          <span>연차유급휴가</span>
+          <span>취업의 장소와 종사 업무</span>
+        </div>
+
+        <div class="sign-row">
+          <div class="sign-box">
+            <div class="role">사업주 (서명 또는 직인)</div>
+            <div class="who">맘스터치 왕십리 뉴타운점</div>
+            <div class="owner">대표 김용제</div>
+            <div class="date" style="margin-top:28px;" id="shOwnerDate">2026년 12월 25일</div>
+          </div>
+          <div class="sign-box">
+            <div class="role">근로자 (자필 전자서명)</div>
+            <div class="who" id="shSignName">홍길동(샘플)</div>
+            <img class="sig-img" id="shSig" alt="근로자 서명" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+            <div class="date" id="shSignDate">서명일 2026-12-25</div>
+          </div>
+        </div>
+
+        <div class="sheet-notice">
+          ※ 본 계약서는 전자문서로 작성·서명되었으며, 동일 내용의 PDF가 사업장 드라이브 ‘근로계약서’ 폴더에 보관됩니다. 근로자가 요청하는 경우 서면 사본을 교부합니다.<br>
+          ※ 주민등록번호는 수집·저장하지 않으며, 성인 여부는 생년월일로만 확인합니다.
+        </div>
+      </article>
+
+      <div class="preview-bar">
+        <button type="button" class="btn ghost" id="btnBack">← 내용 고치기</button>
+        <button type="button" class="btn primary" id="btnSubmit">서명하고 제출하기</button>
+      </div>
+      <div class="submit-note" id="submitNote">서버에서 PDF를 만들고 있어요… 창을 닫지 마세요 (10~30초)</div>
+      <div class="err-box" id="errBox">
+        <b>⚠️ 제출하지 못했습니다</b>
+        <p id="errMsg"></p>
+        <button type="button" class="btn ghost" id="btnRetry">다시 제출</button>
+      </div>
+      <div class="done-box" id="doneBox" role="status">
+        <b>✅ 제출 완료</b>
+        <dl class="kv">
+          <dt>계약ID</dt><dd id="doneId">—</dd>
+          <dt>서명일시</dt><dd id="doneAt">—</dd>
+          <dt>상태</dt><dd id="doneStatus">유효</dd>
+          <dt>시트 반영</dt><dd id="doneRow">—</dd>
+        </dl>
+        <a class="btn primary block" id="donePdf" target="_blank" rel="noopener">📄 PDF 열기</a>
+        <div class="fine" style="color:#166534;">계약서 PDF가 드라이브 ‘근로계약서’ 폴더에 저장되고, 2027 샘플 시트 ‘계약서’ 탭에 새 행이 추가됐습니다. 이메일 사본 발송은 꺼져 있습니다.</div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ── Apps Script 웹앱 URL (2027 샘플 시트 바인딩 · doPost) ──
+  var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyfDlh6jCsfVinumhFrlJ9jJqeK8QT6BqkK8rkcj4m3FH3E-rkEX5-WCTEyV6obuMQi/exec';
+
+  var DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];          // 월~일 표시 순서 (0=일)
+  var DAY_NAME = { 0: '일', 1: '월', 2: '화', 3: '수', 4: '목', 5: '금', 6: '토' };
+  var BREAK_LABEL = { '0': '없음 (0분)', '30': '30분', '60': '1시간 (60분)', '90': '1시간 30분 (90분)', '120': '2시간 (120분)' };
+  var INS = {
+    '정규': '국민연금·건강보험·고용보험·산재보험 가입',
+    '단시간': '고용보험·산재보험 적용 (주 15시간 이상, 그 외 법령 기준)',
+    '당일대타': '산재보험만 적용 (1일 단기근로)'
+  };
+  var PERIOD_NOTE = {
+    '정규': '(기간의 정함이 있는 1년 계약 · 갱신은 별도 합의)',
+    '단시간': '(단시간근로자 · 1일 8시간·주 40시간 미만)',
+    '당일대타': '(1일 한정 당일대타 계약)'
+  };
+
+  function todayStr(){
+    var d = new Date();
+    var m = ('0' + (d.getMonth() + 1)).slice(-2), dd = ('0' + d.getDate()).slice(-2);
+    return d.getFullYear() + '-' + m + '-' + dd;
+  }
+  function todayLong(){
+    var d = new Date();
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  }
+  var TODAY = todayStr();
+
+  // 계약유형별 초기값 (샘플) — 사용자가 그대로 수정 가능
+  function presetFor(type){
+    if (type === '단시간') return {
+      name: '김철수(샘플)', birth: '1988-05-20', phone: '010-0000-0002', email: 'kim@sample.test',
+      start: '2027-01-01', end: '2027-06-30', wage: 10700,
+      days: [2, 3, 4, 5, 6], startTime: '17:00', endTime: '22:00', breakMin: '30'
+    };
+    if (type === '당일대타') return {
+      name: '박대타(샘플)', birth: '2001-03-15', phone: '010-0000-0003', email: 'park@sample.test',
+      start: TODAY, end: TODAY, wage: 10700,
+      days: [new Date(TODAY + 'T00:00:00').getDay()], startTime: '10:00', endTime: '15:00', breakMin: '30'
+    };
+    return {
+      name: '홍길동(샘플)', birth: '1990-01-01', phone: '010-0000-0001', email: 'hong@sample.test',
+      start: '2027-01-01', end: '2027-12-31', wage: 10700,
+      days: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '16:00', breakMin: '60'
+    };
+  }
+
+  var state = { type: '정규', signed: false, sigData: null, submitting: false, submitted: false };
+
+  var $ = function(id){ return document.getElementById(id); };
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._h); toast._h = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+  function won(n){ return Number(n).toLocaleString('ko-KR') + '원'; }
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+
+  /* ---------- 24시간제 시각 select 옵션 (00:00 ~ 23:30, 30분 단위) ---------- */
+  (function buildTimeOptions(){
+    var opts = '';
+    for (var h = 0; h < 24; h++) {
+      for (var m = 0; m < 60; m += 30) {
+        var v = pad2(h) + ':' + pad2(m);
+        opts += '<option value="' + v + '">' + v + '</option>';
+      }
+    }
+    $('inStartTime').innerHTML = opts;
+    $('inEndTime').innerHTML = opts;
+  })();
+
+  function toMin(hm){
+    var p = String(hm || '').split(':');
+    var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+    if (!isFinite(h) || !isFinite(m)) return NaN;
+    return h * 60 + m;
+  }
+  function fmtDur(min){
+    if (min <= 0) return '0시간';
+    var h = Math.floor(min / 60), m = min % 60;
+    if (h === 0) return m + '분';
+    return h + '시간' + (m ? ' ' + m + '분' : '');
+  }
+
+  /* ---------- 요일 선택 (토글 체크박스 버튼) ---------- */
+  function setDays(days){
+    var set = {};
+    (days || []).forEach(function(d){ set[Number(d)] = true; });
+    document.querySelectorAll('#dayChips .day-chip').forEach(function(b){
+      var on = !!set[Number(b.getAttribute('data-day'))];
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function getDays(){
+    var out = [];
+    document.querySelectorAll('#dayChips .day-chip.on').forEach(function(b){
+      out.push(Number(b.getAttribute('data-day')));
+    });
+    return out;
+  }
+  function compressDays(days){
+    // 선택한 요일을 월→일 순서로 정규화해 '·'로 잇는다 (예: 월·화·수·목·금)
+    return DAY_ORDER.filter(function(d){ return days.indexOf(d) !== -1; })
+      .map(function(d){ return DAY_NAME[d]; }).join('·');
+  }
+
+  /* ---------- 계약유형 전환 ---------- */
+  function applyType(type, preset){
+    state.type = type;
+    document.querySelectorAll('.seg button').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-type') === type);
+    });
+    $('typePill').textContent = type;
+    $('typePill').className = 'pill ' + (type === '당일대타' ? 'wait' : 'ok');
+    var p = preset || presetFor(type);
+    $('inName').value = p.name;
+    $('inBirth').value = p.birth;
+    $('inPhone').value = p.phone;
+    $('inEmail').value = p.email;
+    $('inStart').value = p.start;
+    $('inEnd').value = p.end;
+    $('inWage').value = p.wage;
+    $('inStartTime').value = p.startTime;
+    $('inEndTime').value = p.endTime;
+    $('inBreak').value = p.breakMin;
+    setDays(p.days);
+    onTypeUi();
+    recompute();
+  }
+
+  /* 당일대타 UI: 시작일=종료일 동기화 + 시작일 요일 자동 체크·잠금 */
+  function onTypeUi(){
+    var single = state.type === '당일대타';
+    $('inEnd').disabled = single;
+    $('endHint').textContent = single ? '(시작일과 같음)' : '';
+    $('daysHint').textContent = single ? '당일대타는 시작일의 요일로 자동 선택됩니다' : '누르면 켜지고 꺼집니다 (복수 선택)';
+    if (single) {
+      var st = $('inStart').value;
+      if ($('inEnd').value !== st) $('inEnd').value = st;
+      var dow = st ? new Date(st + 'T00:00:00').getDay() : NaN;
+      if (!isNaN(dow)) setDays([dow]);
+    }
+    document.querySelectorAll('#dayChips .day-chip').forEach(function(b){
+      b.disabled = single;
+    });
+  }
+
+  /* ---------- 값 읽기 + 계산 ---------- */
+  function compute(){
+    var type = state.type;
+    var errors = [];
+    var name = $('inName').value.trim();
+    var birth = $('inBirth').value;
+    var phone = $('inPhone').value.trim();
+    var email = $('inEmail').value.trim();
+    var start = $('inStart').value;
+    var end = type === '당일대타' ? start : $('inEnd').value;
+    var wage = Number($('inWage').value);
+    var startTime = $('inStartTime').value;
+    var endTime = $('inEndTime').value;
+    var breakMin = Number($('inBreak').value);
+    var days = type === '당일대타' ? (start ? [new Date(start + 'T00:00:00').getDay()] : []) : getDays();
+
+    var adult = null, age = null;
+    if (birth) {
+      var b = new Date(birth + 'T00:00:00'), now = new Date();
+      age = now.getFullYear() - b.getFullYear();
+      if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age--;
+      adult = age >= 19 ? '성인' : '미성년';
+    }
+
+    var sMin = toMin(startTime), eMin = toMin(endTime);
+    var timeOk = isFinite(sMin) && isFinite(eMin) && eMin > sMin;
+    var shiftMin = timeOk ? eMin - sMin : NaN;
+    var breakOk = timeOk && breakMin < shiftMin;
+    var dailyMin = breakOk ? shiftMin - breakMin : NaN;
+    var daysCount = days.length;
+    var weeklyMin = breakOk ? dailyMin * daysCount : NaN;
+
+    var daysText = compressDays(days);
+    var schedule = '';
+    if (timeOk && breakOk && daysCount > 0) {
+      if (type === '당일대타') {
+        schedule = start + ' (' + DAY_NAME[new Date(start + 'T00:00:00').getDay()] + ') ' + startTime + '~' + endTime + ' (1일 ' + fmtDur(dailyMin) + ')';
+      } else {
+        schedule = daysText + ' ' + startTime + '~' + endTime + ' (1일 ' + fmtDur(dailyMin) + ', 주 ' + fmtDur(weeklyMin) + ')';
+      }
+    }
+
+    var holidayText;
+    if (type === '당일대타') holidayText = '없음 (1일 단기근로)';
+    else if (isFinite(weeklyMin)) holidayText = weeklyMin >= 15 * 60 ? '있음 (주 15시간 이상)' : '없음 (주 15시간 미만)';
+    else holidayText = '—';
+
+    var breakLabel = BREAK_LABEL[String(breakMin)] || (breakMin + '분');
+
+    // 필수값 검증 (제출 가능 여부)
+    if (!name) errors.push('근로자 이름을 입력해 주세요.');
+    if (!birth) errors.push('생년월일을 입력해 주세요.');
+    if (!phone) errors.push('연락처를 입력해 주세요.');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('이메일 형식을 확인해 주세요.');
+    if (!start || !end) errors.push('계약기간(시작일·종료일)을 입력해 주세요.');
+    if (start && end && end < start) errors.push('종료일은 시작일보다 빠를 수 없습니다.');
+    if (!isFinite(wage) || wage < 1) errors.push('시급을 입력해 주세요.');
+    if (daysCount === 0) errors.push('근무요일을 하나 이상 선택해 주세요.');
+    if (!timeOk) errors.push('퇴근 시각은 출근 시각보다 늦어야 합니다.');
+    else if (!breakOk) errors.push('휴게시간이 근무시간보다 짧아야 합니다.');
+
+    return {
+      errors: errors, name: name, birth: birth, adult: adult, age: age, phone: phone, email: email,
+      start: start, end: end, wage: wage, startTime: startTime, endTime: endTime,
+      breakMin: breakMin, breakLabel: breakLabel, days: days, daysCount: daysCount,
+      daysText: daysText, timeOk: timeOk, breakOk: breakOk,
+      dailyMin: dailyMin, weeklyMin: weeklyMin, schedule: schedule, holidayText: holidayText,
+      insText: INS[type], periodNote: PERIOD_NOTE[type]
+    };
+  }
+
+  function isSample(v){
+    return /\(샘플\)/.test(v.name) || /@sample\.test$/i.test(v.email);
+  }
+
+  /* ---------- 화면 갱신 ---------- */
+  function recompute(){
+    var v = compute();
+    state.v = v;
+
+    // 생년월일 성인 pill
+    var ap = $('adultPill');
+    if (v.adult) { ap.textContent = v.adult; ap.className = 'pill ' + (v.adult === '성인' ? 'ok' : 'wait'); }
+    else { ap.textContent = '—'; ap.className = 'pill'; }
+
+    // 시각 오류 배너
+    var te = $('timeError');
+    if (!v.timeOk) { te.textContent = '퇴근 시각은 출근 시각보다 늦어야 합니다.'; te.classList.add('show'); }
+    else if (!v.breakOk) { te.textContent = '휴게시간이 근무시간보다 짧아야 합니다.'; te.classList.add('show'); }
+    else te.classList.remove('show');
+
+    // 계산 박스
+    $('schedulePill').textContent = v.daysCount ? (state.type === '당일대타' ? DAY_NAME[v.days[0]] + '요일' : v.daysText || '—') : '요일 미선택';
+    $('calcSchedule').textContent = v.schedule || '—';
+    $('calcDaily').textContent = v.breakOk ? fmtDur(v.dailyMin) : '—';
+    $('calcWeekly').textContent = (v.breakOk && state.type !== '당일대타') ? fmtDur(v.weeklyMin) : (state.type === '당일대타' ? '1일 ' + (v.breakOk ? fmtDur(v.dailyMin) : '—') : '—');
+    $('calcHoliday').textContent = v.holidayText;
+    $('calcIns').textContent = v.insText;
+
+    // 서면 명시 사항
+    $('lawWage').textContent = isFinite(v.wage) && v.wage > 0 ? won(v.wage) : '—';
+    $('lawSchedule').textContent = v.schedule || '—';
+    $('lawBreak').textContent = v.breakLabel;
+
+    // 미리보기 계약서
+    $('shType').textContent = state.type;
+    $('shId').textContent = state.submitted && state.result ? state.result.contractId : '제출 시 발급';
+    $('shDate').textContent = TODAY;
+    $('shStamp').textContent = isSample(v) ? '샘플' : '전자서명';
+    $('shOwnerDate').textContent = todayLong();
+    $('shName').textContent = v.name || '—';
+    $('shBirth').textContent = (v.birth || '—') + (v.adult ? ' (' + v.adult + ')' : '');
+    $('shPhone').textContent = v.phone || '—';
+    $('shEmail').textContent = v.email || '—';
+    $('shPeriod').textContent = (v.start || '—') + ' ~ ' + (v.end || '—');
+    $('shPeriodNote').textContent = v.periodNote;
+    $('shSchedule').textContent = v.schedule || '—';
+    $('shBreak').textContent = v.breakLabel;
+    $('shBreakNote').textContent = (v.breakLabel.indexOf('없음') === 0) ? '' : ' — 근로시간 중 부여';
+    $('shWage').textContent = isFinite(v.wage) && v.wage > 0 ? won(v.wage) + (v.wage === 10700 ? ' (2027년 최저시급)' : '') : '—';
+    $('shHoliday').textContent = v.holidayText;
+    $('shIns').textContent = v.insText;
+    $('shSignName').textContent = v.name || '—';
+    $('shSignDate').textContent = '서명일 ' + TODAY;
+
+    updateButtons();
+  }
+
+  /* ---------- 입력 이벤트 ---------- */
+  ['inName','inBirth','inPhone','inEmail','inStart','inEnd','inWage','inStartTime','inEndTime','inBreak'].forEach(function(id){
+    $(id).addEventListener('input', function(){
+      if (id === 'inStart' && state.type === '당일대타') { $('inEnd').value = $('inStart').value; onTypeUi(); }
+      if (id === 'inStart' && state.type !== '당일대타') {
+        if ($('inEnd').value && $('inStart').value && $('inEnd').value < $('inStart').value) $('inEnd').value = $('inStart').value;
+      }
+      recompute();
+    });
+    $(id).addEventListener('change', function(){
+      if (id === 'inStart' && state.type === '당일대타') { $('inEnd').value = $('inStart').value; onTypeUi(); }
+      if (id === 'inStart' && state.type !== '당일대타') {
+        if ($('inEnd').value && $('inStart').value && $('inEnd').value < $('inStart').value) $('inEnd').value = $('inStart').value;
+      }
+      recompute();
+    });
+  });
+
+  document.querySelectorAll('#dayChips .day-chip').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (b.disabled) return;
+      b.classList.toggle('on');
+      b.setAttribute('aria-pressed', b.classList.contains('on') ? 'true' : 'false');
+      recompute();
+    });
+  });
+
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (state.submitted) { toast('이미 제출한 계약입니다 — 새로 작성하려면 새로고침해 주세요'); return; }
+      if (state.signed) resetPad();
+      applyType(b.getAttribute('data-type'));
+      toast('『' + b.getAttribute('data-type') + '』 기본값으로 채웠습니다');
+    });
+  });
+
+  /* ---------- 서명 캔버스 ---------- */
+  var canvas = $('pad'), ctx = canvas.getContext('2d');
+  var drawing = false, hasInk = false, last = null;
+
+  function sizeCanvas(){
+    var r = canvas.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    var snapshot = hasInk ? canvas.toDataURL('image/png') : null;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.6;
+    if (snapshot) { var im = new Image(); im.onload = function(){ ctx.drawImage(im, 0, 0, r.width, r.height); }; im.src = snapshot; }
+  }
+  function pos(e){
+    var r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function start(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    drawing = true; last = pos(e);
+    if (e.pointerId !== undefined && canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch(_){} }
+    e.preventDefault();
+  }
+  function move(e){
+    if (!drawing) return;
+    var p = pos(e), mid = { x:(last.x + p.x)/2, y:(last.y + p.y)/2 };
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.quadraticCurveTo(last.x, last.y, mid.x, mid.y); ctx.stroke();
+    last = p; hasInk = true;
+    e.preventDefault();
+  }
+  function end(e){
+    if (!drawing) return;
+    drawing = false;
+    if (hasInk) {
+      state.signed = false; state.sigData = null;
+      $('padWrap').classList.add('signed');
+      $('signStatusText').textContent = '서명을 그렸습니다 — ‘서명 확인’을 눌러 주세요.';
+      $('signPill').className = 'pill wait'; $('signPill').textContent = '확인 필요';
+      updateButtons();
+    }
+    if (e) e.preventDefault();
+  }
+  canvas.addEventListener('pointerdown', start);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerleave', function(e){ if (drawing) end(e); });
+
+  function resetPad(){
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasInk = false; state.signed = false; state.sigData = null;
+    $('padWrap').classList.remove('signed');
+    $('signPill').className = 'pill wait'; $('signPill').textContent = '서명 전';
+    $('signStatusText').textContent = '아직 서명하지 않았습니다.';
+    updateButtons();
+  }
+  $('btnClear').addEventListener('click', function(){ resetPad(); toast('서명을 지웠습니다'); });
+
+  $('btnConfirm').addEventListener('click', function(){
+    if (!hasInk) { toast('먼저 서명을 그려 주세요'); return; }
+    state.sigData = canvas.toDataURL('image/png');
+    state.signed = true;
+    $('signPill').className = 'pill ok'; $('signPill').textContent = '✓ 서명 완료';
+    $('signStatusText').innerHTML = '<b class="ok">✓ 서명 확인 완료</b>';
+    $('st2').className = 'done'; $('st3').className = 'on';
+    updateButtons();
+    toast('서명을 확인했습니다');
+    $('secConsent').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+
+  $('chkConsent').addEventListener('change', updateButtons);
+
+  function updateButtons(){
+    var v = state.v || compute();
+    var ready = state.signed && $('chkConsent').checked && v.errors.length === 0 && !state.submitted;
+    $('btnPreview').disabled = !(state.signed && $('chkConsent').checked && v.errors.length === 0);
+    if (!state.submitting) $('btnSubmit').disabled = !ready;
+    if (state.submitting) $('btnSubmit').disabled = true;
+  }
+
+  /* ---------- 미리보기 ---------- */
+  $('btnPreview').addEventListener('click', function(){
+    var v = compute();
+    if (v.errors.length) { toast(v.errors[0]); return; }
+    if (!state.signed) { toast('서명을 먼저 확인해 주세요'); return; }
+    if (!$('chkConsent').checked) { toast('서면교부 안내 동의에 체크해 주세요'); return; }
+    $('shSig').src = state.sigData;
+    $('preview').classList.add('show');
+    $('st3').className = 'on';
+    $('preview').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+  $('btnBack').addEventListener('click', function(){
+    if (state.submitted) return;
+    $('preview').classList.remove('show');
+    $('errBox').classList.remove('show');
+    $('secSchedule').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+
+  /* ---------- 제출 (Apps Script doPost) ---------- */
+  function buildPayload(){
+    var v = state.v || compute();
+    return {
+      action: 'sign',
+      type: state.type,
+      name: v.name,
+      email: v.email,
+      phone: v.phone,
+      birth: v.birth,
+      adult: v.adult === '성인',
+      start: v.start,
+      end: v.end,
+      wage: v.wage,
+      workSchedule: v.schedule,
+      breakTime: v.breakLabel,
+      weeklyHolidayAllowance: v.holidayText,
+      dailyHours: Math.round(v.dailyMin) / 60,
+      weeklyHours: (state.type === '당일대타') ? 0 : Math.round(v.weeklyMin) / 60,
+      weeklyDays: v.daysCount,
+      startTime: v.startTime,
+      endTime: v.endTime,
+      breakMinutes: v.breakMin,
+      signatureDataUrl: state.sigData,
+      consent: true
+    };
+  }
+
+  function postOnce(payload){
+    return fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      cache: 'no-store'
+    }).then(function(resp){
+      return resp.text().then(function(txt){
+        var j;
+        try { j = JSON.parse(txt); }
+        catch (e) { throw new Error('서버 응답을 해석하지 못했습니다 (HTTP ' + resp.status + ')'); }
+        return j;
+      });
+    });
+  }
+
+  function setSubmitting(on){
+    state.submitting = on;
+    var btn = $('btnSubmit');
+    if (on) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> 제출 중…';
+      $('submitNote').classList.add('show');
+      $('errBox').classList.remove('show');
+      $('doneBox').classList.remove('show');
+    } else {
+      btn.innerHTML = state.submitted ? '제출 완료 ✓' : '서명하고 제출하기';
+      $('submitNote').classList.remove('show');
+      updateButtons();
+    }
+  }
+
+  function showError(msg){
+    $('errMsg').textContent = msg;
+    $('errBox').classList.add('show');
+    $('errBox').scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+
+  function submit(){
+    if (state.submitting || state.submitted) return;
+    var v = compute();
+    state.v = v;
+    if (v.errors.length) { toast(v.errors[0]); return; }
+    if (!state.signed || !state.sigData) { toast('서명을 먼저 확인해 주세요'); return; }
+    if (!$('chkConsent').checked) { toast('서면교부 안내 동의에 체크해 주세요'); return; }
+
+    setSubmitting(true);
+    var payload = buildPayload();
+    postOnce(payload).catch(function(){ return null; }).then(function(res){
+      if (res === null) {
+        // 네트워크 오류 1회 재시도
+        return new Promise(function(r){ setTimeout(r, 900); }).then(function(){ return postOnce(payload); });
+      }
+      return res;
+    }).then(function(res){
+      if (!res) { setSubmitting(false); showError('서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); return; }
+      if (!res.ok) { setSubmitting(false); showError(res.error || '서버가 거절했습니다.'); return; }
+      state.submitted = true;
+      state.result = res;
+      setSubmitting(false);
+      $('doneId').textContent = res.contractId || '—';
+      $('doneAt').textContent = res.signedAt || '—';
+      $('doneStatus').textContent = res.status || '유효';
+      $('doneRow').textContent = res.row ? ('‘계약서’ 탭 ' + res.row + '행 추가') : '‘계약서’ 탭 추가 완료';
+      var link = $('donePdf');
+      link.href = res.pdfUrl || '#';
+      link.style.display = res.pdfUrl ? '' : 'none';
+      $('shId').textContent = res.contractId || $('shId').textContent;
+      $('btnSubmit').innerHTML = '제출 완료 ✓';
+      $('btnSubmit').disabled = true;
+      $('doneBox').classList.add('show');
+      $('doneBox').scrollIntoView({ behavior:'smooth', block:'center' });
+      $('st1').className = 'done'; $('st2').className = 'done'; $('st3').className = 'done';
+      toast('계약서가 저장되었습니다');
+    }).catch(function(err){
+      setSubmitting(false);
+      showError('제출 중 오류가 났습니다: ' + (err && err.message ? err.message : err));
+    });
+  }
+  $('btnSubmit').addEventListener('click', submit);
+  $('btnRetry').addEventListener('click', function(){ if (!state.submitted) submit(); });
+
+  /* ---------- init ---------- */
+  window.addEventListener('resize', sizeCanvas);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(sizeCanvas); }
+  sizeCanvas();
+  applyType('정규');
+  $('signDateText').textContent = '서명일 ' + TODAY;
+})();
+</script>
+</body>
+</html>
